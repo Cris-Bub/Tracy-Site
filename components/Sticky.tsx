@@ -1,7 +1,8 @@
 'use client';
 
-import { useRef, useState } from 'react';
+import { useRef, useState, useLayoutEffect } from 'react';
 import { useDraggable } from '@/hooks/useDraggable';
+import { isMobileViewport } from '@/lib/viewport';
 
 interface StickyProps {
   x: number;
@@ -9,13 +10,35 @@ interface StickyProps {
   rot?: number;
   color?: string;
   html: string;
+  /** Phone placement: left offset + distance from the bottom of the screen
+   *  (so it lands on the "shelf" above the dock regardless of phone height). */
+  mLeft?: number;
+  mBottom?: number;
+  /** Web placement: distance from the top, horizontally centered with an
+   *  optional nudge (negative = left of center). */
+  wTop?: number;
+  wNudge?: number;
 }
 
-export default function Sticky({ x, y, rot = 0, color = '', html }: StickyProps) {
+export default function Sticky({ x, y, rot = 0, color = '', html, mLeft, mBottom, wTop, wNudge }: StickyProps) {
   const elmRef = useRef<HTMLDivElement>(null);
   const [pos, setPos] = useState({ x, y });
 
   const getContainer = () => document.getElementById('desktop-screen');
+
+  // Intentional starting position: bottom shelf on phones, top-center on web.
+  useLayoutEffect(() => {
+    const elm = elmRef.current;
+    const c = getContainer();
+    if (!elm || !c) return;
+    if (isMobileViewport()) {
+      if (mLeft == null || mBottom == null) return;
+      setPos({ x: mLeft, y: c.clientHeight - mBottom - elm.offsetHeight });
+    } else {
+      if (wTop == null) return;
+      setPos({ x: Math.round(c.clientWidth / 2 - elm.offsetWidth / 2 + (wNudge ?? 0)), y: wTop });
+    }
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   const onPointerDown = useDraggable(elmRef, {
     onDragEnd: (nx, ny) => setPos({ x: nx, y: ny }),
@@ -27,8 +50,8 @@ export default function Sticky({ x, y, rot = 0, color = '', html }: StickyProps)
     <div
       ref={elmRef}
       className={`sticky ${color}`}
-      style={{ left: pos.x, top: pos.y, transform: `rotate(${rot}deg)`, position: 'absolute', zIndex: 90 }}
-      onPointerDown={() => { const el = elmRef.current; if (el) el.style.zIndex = '200'; }}
+      style={{ left: pos.x, top: pos.y, transform: `rotate(${rot}deg)`, position: 'absolute', zIndex: 6000 }}
+      onPointerDown={() => { const el = elmRef.current; if (el) el.style.zIndex = '6100'; }}
     >
       <div className="bar" onPointerDown={onPointerDown} />
       <div className="body" dangerouslySetInnerHTML={{ __html: html }} />

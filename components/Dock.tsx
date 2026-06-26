@@ -24,6 +24,9 @@ export default function Dock() {
           }
         };
 
+        // The browser gets a CSS globe glyph instead of a flat symbol.
+        const glyph = item.win === 'browser' ? <span className="gicon" aria-hidden /> : item.sym;
+
         return (
           <div
             key={item.win}
@@ -31,8 +34,8 @@ export default function Dock() {
             data-win={item.win}
             onClick={handleClick}
           >
-            <div className="di" style={{ background: item.bg }}>{item.sym}</div>
-            <div className="refl" style={{ background: item.bg }}>{item.sym}</div>
+            <div className="di" style={{ background: item.bg }}>{glyph}</div>
+            <div className="refl" style={{ background: item.bg }}>{glyph}</div>
             <div className="tip">{item.label}</div>
             <div className="run" />
           </div>

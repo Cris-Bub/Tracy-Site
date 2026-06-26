@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useDesktop } from '@/context/DesktopContext';
 import { INSTA, BOOKSY } from '@/lib/config';
 
@@ -12,7 +12,8 @@ function AboutTracy({ visitCount }: { visitCount: string }) {
       </div>
       <h1>~*~ aBoUt TrAcY ~*~</h1>
       <div className="yphoto">
-        <div className="ph" style={{ width: 130, height: 118 }}><span>TRACY PIC HERE</span></div>
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src="/assets/photos/slice-BW-headshot.jpg" alt="Tracy" width={130} height={118} loading="lazy" decoding="async" style={{ width: 130, height: 118, objectFit: 'cover', display: 'block' }} />
         <div className="ycap">me, circa rn</div>
       </div>
       <p>yo!! u found my page. i&apos;m <b>tracy</b> a.k.a. <span className="rainbow">SLICE</span> ✂ — barber, archivist of the fresh, certified menace w/ the clippers. been shaping heads + fits in the city for 9 years.</p>
@@ -37,12 +38,9 @@ export default function Browser() {
   const { state, doAction, openBrowser } = useDesktop();
   const page = state.browserPage;
   const igLoadedRef = useRef(false);
-  const visits = useRef('000420');
-
-  useEffect(() => {
-    const count = (+( localStorage.getItem('sh-visits') || 419)).toString().padStart(6, '0');
-    visits.current = count;
-  }, []);
+  // Faked visit count, read synchronously (client-only app). Replaced by /api/visits later.
+  const [visits] = useState(() =>
+    (+(localStorage.getItem('sh-visits') || 419)).toString().padStart(6, '0'));
 
   useEffect(() => {
     if (page !== 'insta') return;
@@ -95,7 +93,7 @@ export default function Browser() {
             </blockquote>
           </div>
         )}
-        {page === 'about' && <AboutTracy visitCount={visits.current} />}
+        {page === 'about' && <AboutTracy visitCount={visits} />}
         {!page && <div style={{ padding: 20, color: '#666', fontFamily: 'var(--ui)', fontSize: 13 }}>Use the bookmarks above to navigate ↑</div>}
       </div>
     </div>

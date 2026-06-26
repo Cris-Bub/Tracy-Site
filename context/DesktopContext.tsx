@@ -1,7 +1,13 @@
 'use client';
 
-import { createContext, useContext, useReducer, useCallback } from 'react';
+import { createContext, useContext, useReducer, useCallback, useState } from 'react';
 import { BOOKSY } from '@/lib/config';
+import type { LightboxItem } from '@/components/Lightbox';
+
+interface QuickLook {
+  items: LightboxItem[];
+  index: number;
+}
 
 export interface WinState {
   isOpen: boolean;
@@ -16,6 +22,9 @@ interface DesktopState {
   crtEnabled: boolean;
   browserPage: 'insta' | 'about' | null;
   initialized: boolean;
+  showDesktop: boolean;
+  sw: number;
+  sh: number;
 }
 
 type Action =
@@ -25,19 +34,41 @@ type Action =
   | { type: 'CLOSE'; id: string }
   | { type: 'MOVE'; id: string; x: number; y: number }
   | { type: 'TOGGLE_CRT' }
+  | { type: 'TOGGLE_PEEL' }
   | { type: 'SET_BROWSER_PAGE'; page: 'insta' | 'about' };
 
 function calcInitialWindows(sw: number, sh: number): Record<string, WinState> {
   const BW = 350;
   const bx = Math.max(140, Math.round((sw - BW) / 2));
-  const by = Math.max(56, Math.round((sh - 470) / 2));
+  // Centered vertically, but on short windows ride up a little so the bottom
+  // row of decals keeps its room (no change on tall/normal screens).
+  const by = Math.max(56, Math.min(Math.round((sh - 470) / 2), sh - 620));
+
+  // Phones: every window centers itself when it opens (see Window.tsx), so
+  // these coords are just a fallback. Start with ONLY the Book card open
+  // (centered) so it's unmistakably the first thing to notice.
+  if (sw <= 700) {
+    const cx = Math.max(7, Math.round((sw - BW) / 2));
+    const mk = (zIndex: number, isOpen = false): WinState => ({ isOpen, x: cx, y: 56, zIndex });
+    return {
+      book:    mk(106, true),
+      fm:      mk(102),
+      gallery: mk(103),
+      browser: mk(104),
+      mov:     mk(105),
+      board:   mk(101),
+    };
+  }
+
+  // Slice FM and the board tuck *behind* the centered book (book z is highest),
+  // each peeking out one side — the "mostly behind the booksy" look.
   return {
-    book:    { isOpen: true,  x: bx,                         y: by,       zIndex: 106 },
-    fm:      { isOpen: true,  x: Math.max(12, bx - 364),     y: by + 6,   zIndex: 102 },
-    gallery: { isOpen: false, x: Math.min(sw - 460, bx + 90),y: by + 90,  zIndex: 103 },
-    browser: { isOpen: false, x: Math.max(40, bx - 120),     y: Math.max(44, by - 14), zIndex: 104 },
-    mov:     { isOpen: false, x: Math.min(sw - 470, bx + 130),y: by + 50, zIndex: 105 },
-    board:   { isOpen: true,  x: Math.min(sw - 290, bx + BW + 30), y: by + 44, zIndex: 101 },
+    book:    { isOpen: true,  x: bx,                              y: by,                    zIndex: 106 },
+    fm:      { isOpen: true,  x: Math.max(12, bx - 150),          y: Math.max(46, by - 16), zIndex: 102 },
+    gallery: { isOpen: false, x: Math.min(sw - 460, bx + 90),     y: by + 90,               zIndex: 103 },
+    browser: { isOpen: false, x: Math.max(40, bx - 120),          y: Math.max(44, by - 14), zIndex: 104 },
+    mov:     { isOpen: false, x: Math.min(sw - 470, bx + 130),    y: by + 50,               zIndex: 105 },
+    board:   { isOpen: true,  x: Math.min(sw - 280, bx + 195),    y: Math.max(46, by - 48), zIndex: 101 },
   };
 }
 
@@ -49,6 +80,8 @@ function reducer(state: DesktopState, action: Action): DesktopState {
         windows: calcInitialWindows(action.sw, action.sh),
         zTop: 110,
         initialized: true,
+        sw: action.sw,
+        sh: action.sh,
       };
     }
     case 'FOCUS': {
@@ -57,6 +90,7 @@ function reducer(state: DesktopState, action: Action): DesktopState {
       return {
         ...state,
         zTop: z,
+        showDesktop: false,
         windows: { ...state.windows, [action.id]: { ...state.windows[action.id], zIndex: z } },
       };
     }
@@ -66,6 +100,7 @@ function reducer(state: DesktopState, action: Action): DesktopState {
       return {
         ...state,
         zTop: z,
+        showDesktop: false,
         windows: { ...state.windows, [action.id]: { ...state.windows[action.id], isOpen: true, zIndex: z } },
       };
     }
@@ -85,6 +120,8 @@ function reducer(state: DesktopState, action: Action): DesktopState {
     }
     case 'TOGGLE_CRT':
       return { ...state, crtEnabled: !state.crtEnabled };
+    case 'TOGGLE_PEEL':
+      return { ...state, showDesktop: !state.showDesktop };
     case 'SET_BROWSER_PAGE':
       return { ...state, browserPage: action.page };
     default:
@@ -99,9 +136,13 @@ interface DesktopContextType {
   closeWindow: (id: string) => void;
   moveWindow: (id: string, x: number, y: number) => void;
   toggleCRT: () => void;
+  togglePeel: () => void;
   doAction: (action: string) => void;
   openBrowser: (page: 'insta' | 'about') => void;
   init: (sw: number, sh: number) => void;
+  quickLook: QuickLook | null;
+  openQuickLook: (items: LightboxItem[], index: number) => void;
+  closeQuickLook: () => void;
 }
 
 const DesktopContext = createContext<DesktopContextType | null>(null);
@@ -111,8 +152,11 @@ export function DesktopProvider({ children }: { children: React.ReactNode }) {
     windows: {},
     zTop: 100,
     crtEnabled: true,
-    browserPage: null,
+    browserPage: 'about',
     initialized: false,
+    showDesktop: false,
+    sw: 0,
+    sh: 0,
   });
 
   const focusWindow  = useCallback((id: string) => dispatch({ type: 'FOCUS', id }), []);
@@ -120,12 +164,18 @@ export function DesktopProvider({ children }: { children: React.ReactNode }) {
   const closeWindow  = useCallback((id: string) => dispatch({ type: 'CLOSE', id }), []);
   const moveWindow   = useCallback((id: string, x: number, y: number) => dispatch({ type: 'MOVE', id, x, y }), []);
   const toggleCRT    = useCallback(() => dispatch({ type: 'TOGGLE_CRT' }), []);
+  const togglePeel   = useCallback(() => dispatch({ type: 'TOGGLE_PEEL' }), []);
   const init         = useCallback((sw: number, sh: number) => dispatch({ type: 'INIT', sw, sh }), []);
 
   const openBrowser = useCallback((page: 'insta' | 'about') => {
     dispatch({ type: 'OPEN', id: 'browser' });
     dispatch({ type: 'SET_BROWSER_PAGE', page });
   }, []);
+
+  const [quickLook, setQuickLook] = useState<QuickLook | null>(null);
+  const openQuickLook = useCallback((items: LightboxItem[], index: number) =>
+    setQuickLook({ items, index: Math.max(0, index) }), []);
+  const closeQuickLook = useCallback(() => setQuickLook(null), []);
 
   const doAction = useCallback((action: string) => {
     if (action === 'booksy')    { window.open(BOOKSY, '_blank'); return; }
@@ -137,7 +187,7 @@ export function DesktopProvider({ children }: { children: React.ReactNode }) {
   }, [openWindow, openBrowser]);
 
   return (
-    <DesktopContext.Provider value={{ state, focusWindow, openWindow, closeWindow, moveWindow, toggleCRT, doAction, openBrowser, init }}>
+    <DesktopContext.Provider value={{ state, focusWindow, openWindow, closeWindow, moveWindow, toggleCRT, togglePeel, doAction, openBrowser, init, quickLook, openQuickLook, closeQuickLook }}>
       {children}
     </DesktopContext.Provider>
   );

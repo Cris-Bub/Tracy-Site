@@ -18,19 +18,25 @@
   --ui: "Lucida Grande", "Lucida Sans Unicode", "Helvetica Neue", Helvetica, Arial, sans-serif;
 }
 
-*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
-html, body { height: 100%; width: 100%; overflow: hidden; }
+:root { --cur: url('/clippers-cursor.svg') 8 8; }
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; cursor: var(--cur), auto; }
+html, body { height: 100%; width: 100%; overflow: hidden; overscroll-behavior: none; }
 body {
   font-family: var(--ui);
   -webkit-font-smoothing: antialiased;
   color: var(--ink);
   user-select: none;
   -webkit-user-select: none;
-  cursor: default;
   background: radial-gradient(125% 125% at 50% -8%, #2b2622 0%, #14110e 46%, #070605 100%);
 }
 img { display: block; }
-button { font-family: var(--ui); border: none; background: none; cursor: pointer; }
+button { font-family: var(--ui); border: none; background: none; cursor: var(--cur), pointer; }
+
+/* Touch dragging: handles must own the gesture so a drag never gets
+   hijacked into a page scroll / pull-to-refresh (mobile Chrome). The
+   scrollable window bodies keep default touch-action so they still scroll. */
+.titlebar, .sticky .bar, .decal, .icon { touch-action: none; }
+.winbody, .playlist, .board .msgs, .bpage { overscroll-behavior: contain; }
 
 /* ============================================================
    CRT TUBE
@@ -169,7 +175,7 @@ button { font-family: var(--ui); border: none; background: none; cursor: pointer
    ============================================================ */
 .icon {
   position: absolute; width: 104px; display: flex; flex-direction: column;
-  align-items: center; gap: 3px; cursor: default; z-index: 10; text-align: center;
+  align-items: center; gap: 3px; cursor: var(--cur), default; z-index: 10; text-align: center;
 }
 .icon .glyph { position: relative; filter: drop-shadow(0 3px 4px rgba(0,0,0,.45)); }
 .icon .label {
@@ -290,7 +296,7 @@ button { font-family: var(--ui); border: none; background: none; cursor: pointer
   content: ""; position: absolute; left: 2px; top: 1px; width: 7px; height: 5px;
   border-radius: 50%; background: rgba(255,255,255,.7);
 }
-.light.close { background: radial-gradient(circle at 50% 120%, #ff9a8a, #e64b35); cursor: pointer; }
+.light.close { background: radial-gradient(circle at 50% 120%, #ff9a8a, #e64b35); cursor: var(--cur), pointer; }
 .light.min   { background: radial-gradient(circle at 50% 120%, #ffd98a, #e0a72e); }
 .light.zoom  { background: radial-gradient(circle at 50% 120%, #a7e88a, #3fae3a); }
 .titlebar:hover .light.close::before {
@@ -347,12 +353,12 @@ button { font-family: var(--ui); border: none; background: none; cursor: pointer
 .player .lcd .sub { font-size: 11px; color: #4e6a76; display: flex; justify-content: space-between; margin-top: 2px; }
 .player .scrub {
   height: 6px; border-radius: 3px; margin-top: 7px;
-  background: #9fb3bc; box-shadow: inset 0 1px 2px rgba(0,0,0,.3); overflow: hidden; cursor: pointer;
+  background: #9fb3bc; box-shadow: inset 0 1px 2px rgba(0,0,0,.3); overflow: hidden; cursor: var(--cur), pointer;
 }
 .player .scrub i { display: block; height: 100%; width: 34%; background: linear-gradient(#bfe0ff, #4f93e0); border-radius: 3px; }
 .controls { display: flex; align-items: center; gap: 14px; padding: 0 14px 4px; justify-content: center; }
 .tbtn {
-  width: 34px; height: 24px; border-radius: 13px; border: 1px solid #9a9a9a; cursor: pointer; font-size: 13px;
+  width: 34px; height: 24px; border-radius: 13px; border: 1px solid #9a9a9a; cursor: var(--cur), pointer; font-size: 13px;
   background: linear-gradient(#fff, #dadada);
   box-shadow: inset 0 1px 0 #fff, 0 1px 1px rgba(0,0,0,.2);
   display: flex; align-items: center; justify-content: center;
@@ -372,7 +378,7 @@ button { font-family: var(--ui); border: none; background: none; cursor: pointer
 .playlist { border-top: 1px solid #b6b6bc; max-height: 150px; overflow: auto; }
 .track {
   display: flex; align-items: center; gap: 8px; padding: 5px 10px;
-  font-size: 12px; border-bottom: 1px solid #e3e3e3; cursor: default;
+  font-size: 12px; border-bottom: 1px solid #e3e3e3; cursor: var(--cur), default;
 }
 .track:nth-child(odd) { background: rgba(120,160,220,.10); }
 .track:hover { background: var(--aqua); color: #fff; }
@@ -415,11 +421,59 @@ button { font-family: var(--ui); border: none; background: none; cursor: pointer
    ============================================================ */
 .book { width: 350px; }
 .book .hero { height: 180px; position: relative; overflow: hidden; }
-.book .pad { padding: 16px 16px 18px; text-align: center; }
-.book h2 { font-size: 21px; margin-bottom: 3px; }
-.book .tagline { font-size: 13px; color: #666; margin-bottom: 14px; }
+.book .pad {
+  padding: 15px 16px 17px; text-align: center;
+  background: linear-gradient(165deg, #fff3ea 0%, #ffe6f1 52%, #efe6ff 100%);
+}
+
+/* starburst price-sticker over the hero */
+.book .hero-burst {
+  position: absolute; right: 9px; bottom: 8px; z-index: 3;
+  width: 78px; height: 78px; display: grid; place-items: center;
+  background: radial-gradient(circle at 50% 36%, #ffb14a, #e8217a 78%);
+  clip-path: polygon(50% 0%, 61% 16%, 80% 7%, 78% 28%, 99% 31%, 84% 47%, 100% 64%, 79% 65%, 82% 87%, 62% 78%, 50% 100%, 38% 78%, 18% 87%, 21% 65%, 0% 64%, 16% 47%, 1% 31%, 22% 28%, 20% 7%, 39% 16%);
+  filter: drop-shadow(0 2px 5px rgba(0,0,0,.45));
+  animation: wob 3s ease-in-out infinite;
+}
+.book .hero-burst span {
+  font: 800 12px/1.05 var(--ui); color: #fff; text-align: center;
+  letter-spacing: .3px; text-shadow: 0 1px 2px rgba(0,0,0,.5);
+}
+
+/* flowing rainbow headline */
+.book .book-head {
+  font-size: 24px; line-height: 1.05; margin-bottom: 4px; letter-spacing: -.3px;
+  background: linear-gradient(90deg, #e8217a, #e8732a, #caa20a, #2e9b57, #2f7ad6, #8a5ad9, #e8217a);
+  background-size: 200% auto;
+  -webkit-background-clip: text; background-clip: text;
+  -webkit-text-fill-color: transparent; color: transparent;
+  animation: bookHue 6s linear infinite;
+}
+@keyframes bookHue { to { background-position: 200% center; } }
+
+.book .tagline { font-size: 13px; color: #5a4a63; margin-bottom: 12px; }
+.book .tagline b { color: #e8217a; }
+
+/* opinionated credential chips */
+.book .book-chips { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; margin-bottom: 14px; }
+.book .book-chips span {
+  font: 700 11px/1 var(--ui); color: #fff; padding: 4px 9px; border-radius: 11px; white-space: nowrap;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.45), 0 1px 2px rgba(0,0,0,.22);
+}
+.book .book-chips span:nth-child(1) { background: linear-gradient(#37e272, #128a40); }
+.book .book-chips span:nth-child(2) { background: linear-gradient(#f7a0c0, #e85a8f); }
+.book .book-chips span:nth-child(3) { background: linear-gradient(#7fc0ff, #2f7ad6); }
+
 .book .cta-row { display: flex; flex-direction: column; gap: 8px; align-items: stretch; }
 .book .micro { font-size: 11px; color: #888; text-align: center; }
+.book .book-urgent { color: #e8217a; font-weight: 700; animation: yblink 1.6s steps(2) infinite; }
+
+/* attention-pulse on the booking CTA */
+.book .cta-glow { animation: ctaGlow 1.8s ease-in-out infinite; }
+@keyframes ctaGlow {
+  0%, 100% { box-shadow: inset 0 1px 0 rgba(255,255,255,.7), 0 2px 5px rgba(180,86,26,.5), 0 0 0 0 rgba(232,33,122,0); }
+  50%      { box-shadow: inset 0 1px 0 rgba(255,255,255,.7), 0 2px 5px rgba(180,86,26,.5), 0 0 17px 2px rgba(232,115,42,.75); }
+}
 
 /* ============================================================
    STICKIES
@@ -458,7 +512,7 @@ button { font-family: var(--ui); border: none; background: none; cursor: pointer
   -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px);
 }
 .dock-item {
-  position: relative; width: 50px; height: 50px; cursor: pointer;
+  position: relative; width: 50px; height: 50px; cursor: var(--cur), pointer;
   transition: transform .14s cubic-bezier(.2,1.4,.4,1); transform-origin: bottom center;
 }
 .dock-item:hover { transform: scale(1.42) translateY(-6px); }
@@ -540,7 +594,7 @@ button { font-family: var(--ui); border: none; background: none; cursor: pointer
   display: flex; gap: 6px; padding: 4px 8px; flex: none;
   background: #e6e9ed; border-bottom: 1px solid #c5c9cf; font-size: 11px;
 }
-.bmk { padding: 2px 9px; border-radius: 9px; background: #fff; border: 1px solid #b8bec6; cursor: pointer; color: #345; }
+.bmk { padding: 2px 9px; border-radius: 9px; background: #fff; border: 1px solid #b8bec6; cursor: var(--cur), pointer; color: #345; }
 .bmk:hover { background: var(--aqua); border-color: var(--aqua); color: #fff; }
 .bmk.on { background: #d6e6fa; border-color: #7fa8d8; font-weight: 700; }
 .bpage { flex: 1; height: 392px; overflow: auto; background: #fff; }
@@ -573,7 +627,7 @@ button { font-family: var(--ui); border: none; background: none; cursor: pointer
 }
 @keyframes yblink { 50% { opacity: .35; } }
 .ylinks { font-size: 12.5px; margin: 10px 0; }
-.ylinks a { color: #0b63c4; text-decoration: underline; cursor: pointer; font-weight: 700; }
+.ylinks a { color: #0b63c4; text-decoration: underline; cursor: var(--cur), pointer; font-weight: 700; }
 .ylinks a:hover { color: #e8217a; }
 .ycount { font-family: "Courier New", monospace; background: #000; color: #5dff9b; display: inline-block; padding: 3px 11px; border: 2px inset #888; font-size: 12px; letter-spacing: 2px; margin-top: 4px; }
 .yfoot { font-size: 10.5px; color: #789; margin-top: 13px; }
@@ -592,15 +646,58 @@ button { font-family: var(--ui); border: none; background: none; cursor: pointer
   display: flex; align-items: center; justify-content: center;
   font-size: 16px; color: #fff; box-shadow: inset 0 1px 0 rgba(255,255,255,.5);
 }
-.board .who { font-weight: 700; font-size: 13px; color: #5a3a00; }
-.board .mesub { font-size: 10.5px; color: #7a5a16; font-style: italic; }
-.board .msgs {
-  height: 198px; overflow: auto; background: #fff; padding: 9px 10px;
-  display: flex; flex-direction: column; gap: 7px;
+.board .bhead-main { min-width: 0; }
+.board .who { font-weight: 800; font-size: 13px; color: #5a3a00; display: flex; align-items: center; }
+.board .live {
+  font-size: 8.5px; font-weight: 800; color: #1a8f3a; margin-left: 6px;
+  letter-spacing: .6px; display: inline-flex; align-items: center;
 }
-.board .msg { font-size: 12.5px; line-height: 1.35; color: #222; word-break: break-word; }
+.board .live::before {
+  content: ""; width: 6px; height: 6px; border-radius: 50%; margin-right: 3px;
+  background: #29d34f; box-shadow: 0 0 5px #29d34f; animation: livePulse 1.3s ease-in-out infinite;
+}
+@keyframes livePulse { 0%, 100% { opacity: 1; } 50% { opacity: .3; } }
+.board .mesub { font-size: 10.5px; color: #7a5a16; font-style: italic; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.board .mesub b { font-style: normal; color: #5a3a00; }
+.board .online {
+  margin-left: auto; flex: none; text-align: center; color: #5a3a00; line-height: 1;
+  font: 800 16px/1 var(--ui);
+}
+.board .online small { display: block; font-size: 7px; font-weight: 800; letter-spacing: 1px; opacity: .75; margin-top: 1px; }
+
+/* house-rules marquee */
+.board .bmq { overflow: hidden; white-space: nowrap; background: #241606; border-bottom: 1px solid #000; }
+.board .bmq span {
+  display: inline-block; padding: 3px 0; font: 700 10.5px/1 var(--ui); color: #ffd23f;
+  text-shadow: 0 0 5px rgba(255,210,63,.45); animation: y2tick 13s linear infinite;
+}
+
+/* pinned owner note */
+.board .bpin {
+  padding: 7px 10px; font-size: 11.5px; line-height: 1.4; color: #6a4400;
+  background: linear-gradient(#fff7e0, #ffedbe); border-bottom: 1px solid #e8c878;
+}
+.board .bpin b { color: #c2410c; font-weight: 800; }
+.board .pintag {
+  font-size: 8px; font-weight: 800; color: #fff; background: #e8732a; letter-spacing: .5px;
+  padding: 1px 5px; border-radius: 6px; margin-left: 5px; vertical-align: middle;
+}
+.board .bpin .px { margin-top: 2px; }
+
+.board .msgs {
+  height: 176px; overflow: auto; background: #fbfbfd; padding: 8px 9px;
+  display: flex; flex-direction: column; gap: 6px;
+}
+.board .msg {
+  font-size: 12px; line-height: 1.35; color: #222; word-break: break-word;
+  background: #fff; border: 1px solid #ececf2; border-left: 3px solid #888;
+  border-radius: 4px; padding: 4px 8px; box-shadow: 0 1px 1px rgba(0,0,0,.04);
+}
 .board .msg b { font-weight: 800; }
-.board .msg.sys { color: #999; font-style: italic; font-size: 11px; text-align: center; }
+.board .msg.sys {
+  color: #b06a16; font-style: italic; font-size: 11px; text-align: center;
+  background: #fff7e6; border: 1px dashed #e8c878; border-left: 1px dashed #e8c878;
+}
 .board .inrow {
   display: flex; gap: 6px; padding: 8px; border-top: 1px solid #ddd;
   background: linear-gradient(#f2f2f5, #e6e6ea); align-items: center;
@@ -612,7 +709,10 @@ button { font-family: var(--ui); border: none; background: none; cursor: pointer
 }
 .board input:focus { border-color: var(--aqua); box-shadow: inset 0 1px 2px rgba(0,0,0,.12), 0 0 0 3px rgba(59,123,224,.25); }
 .aqua-btn.mini { font-size: 12px; padding: 5px 12px; border-radius: 12px; }
-.board .foot { padding: 5px 10px; font-size: 10px; color: #999; background: #f4f4f7; border-top: 1px solid #e2e2e6; }
+.board .foot {
+  padding: 5px 10px; font-size: 10px; color: #8a6a2a; text-align: center;
+  background: linear-gradient(#fff4d6, #ffe9b0); border-top: 1px solid #e8c878;
+}
 
 /* ============================================================
    TRACY CLIPS — QuickTime-ish
@@ -653,9 +753,14 @@ button { font-family: var(--ui); border: none; background: none; cursor: pointer
   gap: 26px; transition: opacity .6s;
 }
 #boot.gone { opacity: 0; pointer-events: none; }
-#boot .blogo { width: min(46vw, 360px); filter: drop-shadow(0 0 30px rgba(127,143,120,.5)); }
+#boot .blogo {
+  width: min(58vw, 360px);
+  filter: drop-shadow(0 0 6px rgba(255,250,235,.35)) drop-shadow(0 0 26px rgba(127,143,120,.45));
+  animation: bootLogo .5s ease both;
+}
+@keyframes bootLogo { from { opacity: 0; transform: scale(.96); } to { opacity: 1; transform: scale(1); } }
 #boot .bbar { width: 200px; height: 12px; border-radius: 7px; background: #1c211a; border: 1px solid #38402f; overflow: hidden; }
-#boot .bbar i { display: block; height: 100%; width: 0; background: linear-gradient(#bfe0ff, #4f93e0); animation: boot 2.1s ease forwards; }
+#boot .bbar i { display: block; height: 100%; width: 0; background: linear-gradient(#bfe0ff, #4f93e0); animation: boot 1.15s ease forwards; }
 @keyframes boot { to { width: 100%; } }
 #boot .bt { font: 13px var(--ui); color: #7f8f78; letter-spacing: 1px; }
 
@@ -710,4 +815,155 @@ button { font-family: var(--ui); border: none; background: none; cursor: pointer
 @keyframes wob {
   0%, 100% { transform: rotate(-6deg) scale(1); }
   50% { transform: rotate(-6deg) scale(1.08); }
+}
+
+/* ============================================================
+   SHOW DESKTOP — windows fly out to reveal the wallpaper
+   ============================================================ */
+.window { transition: transform .5s cubic-bezier(.45,0,.15,1), opacity .42s ease; }
+.window.peeled { transition: transform .55s cubic-bezier(.5,0,.2,1), opacity .4s ease; }
+
+/* ============================================================
+   MEDIA-CONTROL ICONS (crisp vectors, no emoji)
+   ============================================================ */
+.tbtn { color: #333; }
+.tbtn svg { width: 14px; height: 14px; display: block; }
+.tbtn.play svg { width: 17px; height: 17px; }
+.vbtn svg { display: block; }
+
+/* ============================================================
+   BROWSER GLOBE (dock)
+   ============================================================ */
+.gicon {
+  display: inline-block; width: 27px; height: 27px; box-sizing: border-box;
+  border: 2.4px solid currentColor; border-radius: 50%; position: relative; color: #fff;
+}
+.gicon::before {
+  content: ""; position: absolute; top: -2.4px; bottom: -2.4px; left: 50%;
+  width: 13px; transform: translateX(-50%); box-sizing: border-box;
+  border: 2.4px solid currentColor; border-radius: 50%;
+}
+.gicon::after {
+  content: ""; position: absolute; left: -2.4px; right: -2.4px; top: 50%;
+  height: 0; border-top: 2.4px solid currentColor; transform: translateY(-50%);
+}
+
+/* ============================================================
+   GALLERY — clickable cells + Quick-Look lightbox
+   ============================================================ */
+.grid .cell { cursor: var(--cur), pointer; }
+.grid .cell .photo { transition: transform .12s ease, box-shadow .12s ease; }
+.grid .cell:hover .photo { transform: translateY(-2px) scale(1.03); box-shadow: 0 5px 14px rgba(0,0,0,.45); }
+.grid .cell:active .photo { transform: scale(.99); }
+
+.lightbox {
+  position: fixed; inset: 0; z-index: 8500;
+  display: flex; align-items: center; justify-content: center;
+  background: rgba(8,6,12,.84);
+  -webkit-backdrop-filter: blur(7px); backdrop-filter: blur(7px);
+  animation: lbFade .18s ease both;
+}
+@keyframes lbFade { from { opacity: 0; } to { opacity: 1; } }
+.lightbox .lb-stage { display: flex; align-items: center; justify-content: center; }
+.lightbox .lb-frame {
+  background: #fff; padding: 9px 9px 0; border-radius: 3px;
+  box-shadow: 0 22px 60px rgba(0,0,0,.6), 0 0 0 1px rgba(0,0,0,.4);
+  animation: lbPop .22s cubic-bezier(.2,1.3,.4,1) both;
+}
+@keyframes lbPop { from { transform: scale(.9); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+.lightbox img {
+  display: block; max-width: min(82vw, 720px); max-height: 72vh;
+  width: auto; height: auto; border-radius: 1px; background: #222;
+}
+.lightbox .lb-cap {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  padding: 8px 4px 9px; font: 700 12.5px var(--ui); color: #2a2a2a;
+}
+.lightbox .lb-count { color: #888; font-weight: 500; font-variant-numeric: tabular-nums; }
+.lightbox .lb-arrow {
+  position: absolute; top: 50%; transform: translateY(-50%); z-index: 2;
+  width: 42px; height: 42px; border-radius: 50%; cursor: var(--cur), pointer;
+  font: 400 26px/1 var(--ui); color: #fff;
+  background: rgba(255,255,255,.14); border: 1px solid rgba(255,255,255,.4);
+  display: flex; align-items: center; justify-content: center;
+  -webkit-backdrop-filter: blur(4px); backdrop-filter: blur(4px);
+  transition: background .12s ease, transform .12s ease;
+}
+.lightbox .lb-arrow:hover { background: rgba(255,255,255,.28); transform: translateY(-50%) scale(1.08); }
+.lightbox .lb-arrow:active { transform: translateY(-50%) scale(.94); }
+.lightbox .lb-prev { left: 12px; padding-right: 3px; }
+.lightbox .lb-next { right: 12px; padding-left: 3px; }
+.lightbox .lb-close {
+  position: absolute; top: 16px; right: 18px; width: 34px; height: 34px; border-radius: 50%;
+  cursor: var(--cur), pointer; font: 700 15px/1 var(--ui); color: #fff;
+  background: rgba(255,255,255,.14); border: 1px solid rgba(255,255,255,.4);
+  display: flex; align-items: center; justify-content: center;
+  -webkit-backdrop-filter: blur(4px); backdrop-filter: blur(4px);
+  transition: background .12s ease;
+}
+.lightbox .lb-close:hover { background: #e64b35; border-color: #e64b35; }
+
+/* keep menu-bar items on one line */
+#menubar .mname, #menubar .mi { white-space: nowrap; }
+
+/* ============================================================
+   MOBILE / TOUCH OPTIMIZATIONS
+   ============================================================ */
+@media (max-width: 700px) {
+  /* Stop iOS from zooming when a text field is focused (needs >=16px). */
+  .board input, input, textarea, select { font-size: 16px; }
+
+  /* Bigger, touch-friendly window traffic-lights + titlebar. */
+  .titlebar { height: 30px; padding: 0 9px; }
+  .lights { gap: 11px; }
+  .light { width: 16px; height: 16px; }
+  .light::after { left: 3px; top: 2px; width: 8px; height: 6px; }
+  .titlebar .ttl { font-size: 13.5px; }
+
+  /* Never let a window run wider than the screen. Use 100% (the CRT-tube
+     container), not 100vw, so the tube inset is accounted for and centered
+     windows keep an even margin on both sides. */
+  .window { max-width: calc(100% - 14px); }
+
+  /* Menu bar: one line, drop the dropdown labels that don't fit. */
+  #menubar { overflow: hidden; padding: 0 7px; }
+  #menubar .hide-sm { display: none; }
+  #menubar .mname { margin-right: 10px; }
+  #menubar .right { gap: 11px; }
+
+  /* Dock: shrink so all the apps fit on a phone. */
+  #dock { gap: 5px; padding: 6px 8px 5px; }
+  .dock-item, .dock-item .di { width: 44px; height: 44px; }
+  .dock-item .di { font-size: 23px; border-radius: 11px; }
+  .dock-item .refl { width: 44px; top: 46px; font-size: 23px; }
+  .gicon { width: 24px; height: 24px; }
+  .gicon::before { width: 11px; }
+
+  /* Lightbox controls a touch larger for thumbs. */
+  .lightbox .lb-arrow { width: 46px; height: 46px; }
+  .lightbox img { max-width: 86vw; max-height: 66vh; }
+
+  /* Desktop "shelf" — sticky + tags snap above the dock (see Sticky/Decal).
+     Keep them compact so the left sticky and the right tags don't collide
+     on narrow phones, and drop the redundant FALL FADES star (it's already
+     burst across the Book card). */
+  .sticky { width: 142px; }
+  .sticky .body { font-size: 12px; padding: 7px 10px 10px; }
+  .decal { font-size: 10.5px; padding: 3px 7px; }
+  .decal.lcd { letter-spacing: .2px; }
+  .decal.star { display: none; }
+}
+
+/* ============================================================
+   REDUCED MOTION — honor the OS "reduce motion" setting: kill the
+   decorative loops (CRT flicker/roll, aurora wallpaper, ticker,
+   marquees, viz bars, blink/pulse). Cuts motion sickness AND the
+   constant GPU compositing cost on mobile. Elements rest in their
+   static (no-transform) state, so all content stays visible.
+   ============================================================ */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation: none !important;
+    transition-duration: 0.01ms !important;
+  }
 }

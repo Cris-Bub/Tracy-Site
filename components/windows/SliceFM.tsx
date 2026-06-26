@@ -2,6 +2,8 @@
 
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { TRACKS } from '@/lib/config';
+import { MediaIcon } from '@/components/MediaIcons';
+import { useDesktop } from '@/context/DesktopContext';
 
 function parseDur(d: string) {
   const [m, s] = d.split(':');
@@ -12,6 +14,8 @@ function fmtTime(s: number) {
 }
 
 export default function SliceFM() {
+  const { state } = useDesktop();
+  const isOpen = state.windows.fm?.isOpen ?? false;
   const [cur, setCur] = useState(0);
   const [playing, setPlaying] = useState(true);
   const [t, setT] = useState(121);
@@ -19,8 +23,9 @@ export default function SliceFM() {
 
   const dur = parseDur(TRACKS[cur].d);
 
+  // Don't tick the (faked) playback clock while the window is closed.
   useEffect(() => {
-    if (!playing) return;
+    if (!playing || !isOpen) return;
     const id = setInterval(() => {
       setT(prev => {
         if (prev >= dur) { setCur(c => (c + 1) % TRACKS.length); return 0; }
@@ -28,7 +33,7 @@ export default function SliceFM() {
       });
     }, 1000);
     return () => clearInterval(id);
-  }, [playing, dur]);
+  }, [playing, dur, isOpen]);
 
   const next = useCallback(() => { setCur(c => (c + 1) % TRACKS.length); setT(0); }, []);
   const prev = useCallback(() => { setT(p => { if (p > 3) { return 0; } setCur(c => (c - 1 + TRACKS.length) % TRACKS.length); return 0; }); }, []);
@@ -58,10 +63,12 @@ export default function SliceFM() {
         {Array.from({ length: 18 }, (_, i) => <i key={i} />)}
       </div>
       <div className="controls">
-        <div className="tbtn" onClick={prev}>⏮</div>
-        <div className="tbtn play" onClick={() => setPlaying(p => !p)}>{playing ? '⏸' : '▶'}</div>
-        <div className="tbtn" onClick={next}>⏭</div>
-        <div className="tbtn" title="shuffle" onClick={shuffle}>⤭</div>
+        <div className="tbtn" onClick={prev} title="previous"><MediaIcon name="prev" /></div>
+        <div className="tbtn play" onClick={() => setPlaying(p => !p)} title={playing ? 'pause' : 'play'}>
+          <MediaIcon name={playing ? 'pause' : 'play'} size={17} />
+        </div>
+        <div className="tbtn" onClick={next} title="next"><MediaIcon name="next" /></div>
+        <div className="tbtn" title="shuffle" onClick={shuffle}><MediaIcon name="shuffle" /></div>
       </div>
       <div className="playlist">
         {TRACKS.map((tr, i) => (

@@ -3,10 +3,12 @@
 import { useRef, useState } from 'react';
 import { useDraggable } from '@/hooks/useDraggable';
 import { useDesktop } from '@/context/DesktopContext';
-import type { IconConfig } from '@/lib/config';
+import { DESKTOP_PHOTOS, type IconConfig } from '@/lib/config';
 
-function IconGlyph({ type, ph, badge }: { type: string; ph?: string; badge?: string }) {
-  const phHtml = <div className="ph"><span>{ph}</span></div>;
+function IconGlyph({ type, ph, badge, src }: { type: string; ph?: string; badge?: string; src?: string }) {
+  const phHtml = src
+    ? <img src={src} alt={ph} decoding="async" style={{ width: '100%', height: '100%', objectFit: 'cover' }} /> // eslint-disable-line @next/next/no-img-element
+    : <div className="ph"><span>{ph}</span></div>;
 
   if (type === 'squircle-orange') return (
     <div className="squircle" style={{ background: 'linear-gradient(#ffb877,#e8732a)' }}>
@@ -34,12 +36,17 @@ function IconGlyph({ type, ph, badge }: { type: string; ph?: string; badge?: str
   return null;
 }
 
-export default function Icon({ label, meta, open, x, y, rx, type, ph, badge }: IconConfig) {
-  const { doAction } = useDesktop();
+export default function Icon({ label, meta, open, x, y, rx, type, ph, badge, src }: IconConfig) {
+  const { doAction, openQuickLook } = useDesktop();
   const [selected, setSelected] = useState(false);
   const elmRef = useRef<HTMLDivElement>(null);
 
   const getContainer = () => document.getElementById('desktop-screen');
+
+  // A real image file on the desktop opens in the Quick-Look lightbox (and you
+  // can flip through the rest of the desktop photos); everything else runs its
+  // window action.
+  const isPhoto = !!src && type.startsWith('photo');
 
   const onPointerDown = useDraggable(elmRef, {
     getContainer,
@@ -47,7 +54,14 @@ export default function Icon({ label, meta, open, x, y, rx, type, ph, badge }: I
       document.querySelectorAll('.icon.sel').forEach(el => el.classList.remove('sel'));
       setSelected(true);
     },
-    onDoubleClick: () => doAction(open),
+    onDoubleClick: () => {
+      if (isPhoto) {
+        const i = DESKTOP_PHOTOS.findIndex(p => p.src === src);
+        openQuickLook(DESKTOP_PHOTOS, i < 0 ? 0 : i);
+      } else {
+        doAction(open);
+      }
+    },
     minY: 45,
   });
 
@@ -65,7 +79,7 @@ export default function Icon({ label, meta, open, x, y, rx, type, ph, badge }: I
       onPointerDown={onPointerDown}
     >
       <div className="glyph">
-        <IconGlyph type={type} ph={ph} badge={badge} />
+        <IconGlyph type={type} ph={ph} badge={badge} src={src} />
       </div>
       <div className="label">{label}</div>
       {meta && <div className="meta">{meta}</div>}

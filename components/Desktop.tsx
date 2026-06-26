@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState, useCallback } from 'react';
+import { useEffect, useRef, useState, useMemo } from 'react';
 import { DesktopProvider, useDesktop } from '@/context/DesktopContext';
 import Window from '@/components/Window';
 import MenuBar from '@/components/MenuBar';
@@ -16,11 +16,13 @@ import Browser from '@/components/windows/Browser';
 import MessageBoard from '@/components/windows/MessageBoard';
 import Gallery from '@/components/windows/Gallery';
 import TracyClips from '@/components/windows/TracyClips';
+import Lightbox from '@/components/Lightbox';
 import { ICONS } from '@/lib/config';
+
+const SPARK_COLORS = ['#ff7a2f', '#e85a8f', '#8a5ad9', '#2f7ad6', '#2ec5a8', '#ffd23f'];
 
 function SparkleTrail({ containerRef }: { containerRef: React.RefObject<HTMLDivElement | null> }) {
   const lastRef = useRef(0);
-  const cols = ['#ff7a2f', '#e85a8f', '#8a5ad9', '#2f7ad6', '#2ec5a8', '#ffd23f'];
 
   useEffect(() => {
     const handleMove = (e: PointerEvent) => {
@@ -34,7 +36,7 @@ function SparkleTrail({ containerRef }: { containerRef: React.RefObject<HTMLDivE
       spark.className = 'spark';
       spark.style.left = (e.clientX - r.left) + 'px';
       spark.style.top  = (e.clientY - r.top) + 'px';
-      const c = cols[Math.floor(Math.random() * cols.length)];
+      const c = SPARK_COLORS[Math.floor(Math.random() * SPARK_COLORS.length)];
       spark.style.color = c;
       spark.style.background = c;
       container.appendChild(spark);
@@ -42,31 +44,23 @@ function SparkleTrail({ containerRef }: { containerRef: React.RefObject<HTMLDivE
     };
     window.addEventListener('pointermove', handleMove, { passive: true });
     return () => window.removeEventListener('pointermove', handleMove);
-  }, [containerRef, cols]);
+  }, [containerRef]);
 
   return null;
 }
 
 function DesktopInner() {
-  const { state, init, toggleCRT } = useDesktop();
+  const { state, init, togglePeel, quickLook, closeQuickLook } = useDesktop();
   const [booted, setBooted] = useState(false);
   const screenRef = useRef<HTMLDivElement>(null);
   const tubeRef = useRef<HTMLDivElement>(null);
 
-  // Visitor count
-  const [visitCount, setVisitCount] = useState('000420');
-  useEffect(() => {
-    const visits = (+( localStorage.getItem('sh-visits') || 419)) + 1;
-    localStorage.setItem('sh-visits', String(visits));
-    setVisitCount(String(visits).padStart(6, '0'));
-
-    // CRT preference
-    const crtPref = localStorage.getItem('sh-crt');
-    if (crtPref === 'off') {
-      // context starts with crtEnabled=true, toggle if needed
-      // We read this once on mount; toggleCRT is handled by context
-    }
-  }, []);
+  // Visitor count (faked client-side until /api/visits lands — see AGENTS.md Phase 2).
+  // Read + increment synchronously (client-only app, so localStorage is here at
+  // first render → no flash of the placeholder); persist the write in an effect.
+  const visits = useMemo(() => (+(localStorage.getItem('sh-visits') || 419)) + 1, []);
+  useEffect(() => { localStorage.setItem('sh-visits', String(visits)); }, [visits]);
+  const visitCount = String(visits).padStart(6, '0');
 
   // Initialize window positions after mount
   useEffect(() => {
@@ -78,14 +72,16 @@ function DesktopInner() {
 
   // Boot splash
   useEffect(() => {
-    const timer = setTimeout(() => setBooted(true), 2200);
+    const timer = setTimeout(() => setBooted(true), 1300);
     return () => clearTimeout(timer);
   }, []);
 
-  // Deselect icons on desktop click
+  // Clicking the bare desktop deselects icons and toggles "show desktop"
+  // (windows fly out to the edges to reveal the wallpaper, then fly back).
   const handleDesktopClick = (e: React.PointerEvent<HTMLDivElement>) => {
     if (e.target === e.currentTarget) {
       document.querySelectorAll('.icon.sel').forEach(el => el.classList.remove('sel'));
+      togglePeel();
     }
   };
 
@@ -102,28 +98,28 @@ function DesktopInner() {
             <Icon key={icon.label} {...icon} />
           ))}
 
-          {/* Stickies */}
-          <Sticky x={168} y={446} rot={-2.5} color="pink" html="HRS:<br/>tue–sat · 10–7<br/><b>walk-ins</b> if i'm free<br/>dm to lock a time" />
+          {/* Stickies — deliberate start: top-center on web, bottom shelf on phones. */}
+          <Sticky x={168} y={446} rot={-2.5} color="pink" mLeft={12} mBottom={72} wTop={555} wNudge={-324} html="HRS:<br/>tue–sat · 10–7<br/><b>walk-ins</b> if i'm free<br/>dm to lock a time" />
 
-          {/* Decals */}
-          <Decal x={170}  y={46}  rot={-3} bg="linear-gradient(#3aa0ff,#2f6ad6)" html="best viewed @ 800×600" />
-          <Decal rx={24}  y={418} rot={5}  bg="linear-gradient(#b06bff,#7a2fd0)" html="◄ ✦ slice webring ✦ ►" />
-          <Decal x={280}  y={500} rot={2}  cls="lcd"                              html={`YOU R VISITOR #${visitCount}`} />
-          <Decal x={455}  y={108} rot={-6} cls="star" bg="linear-gradient(#ffd23f,#e8732a)" html="★ NEW ★ fall fades" />
+          {/* Decals — deliberate start: a centered row across the bottom on web,
+              a bottom shelf on phones. */}
+          <Decal rx={24}  y={418} rot={5}  mRight={12} mBottom={112} wBottom={120} wDx={285}  bg="linear-gradient(#b06bff,#7a2fd0)" html="◄ ✦ slice webring ✦ ►" />
+          <Decal x={280}  y={500} rot={2}  mRight={12} mBottom={74}  wBottom={120} wDx={0}    cls="lcd"                              html={`YOU R VISITOR #${visitCount}`} />
+          <Decal x={455}  y={108} rot={-6} wBottom={120} wDx={-285} cls="star" bg="linear-gradient(#ffd23f,#e8732a)" html="★ NEW ★ fall fades" />
 
           {/* Windows — only render after positions are initialized */}
           {state.initialized && (
             <>
-              <Window id="book" title="Book a Cut" className="book" width={350}>
+              <Window id="book" title="Book a Cut" className="book" width={350} mobileReserveBottom={200}>
                 <BookACut />
               </Window>
               <Window id="fm" title="Slice FM" subtitle="tracy's rotation" className="metal player dark" width={330}>
                 <SliceFM />
               </Window>
-              <Window id="gallery" title="fits 🔥" subtitle="41 items" className="gallery" width={430}>
+              <Window id="gallery" title="fits 🔥" subtitle="17 items" className="gallery" width={430}>
                 <Gallery />
               </Window>
-              <Window id="browser" title="SliceScape" className="browser" width={404}>
+              <Window id="browser" title="SliceScape" className="browser" width={404} fixedZ={6500}>
                 <Browser />
               </Window>
               <Window id="mov" title="tracy_clips.mov" subtitle="00:48" className="mov" width={430}>
@@ -141,6 +137,9 @@ function DesktopInner() {
         <Dock />
         <div id="glass" />
         <div id="crt" />
+        {quickLook && (
+          <Lightbox items={quickLook.items} startIndex={quickLook.index} onClose={closeQuickLook} />
+        )}
         <Boot visible={!booted} />
         <SparkleTrail containerRef={tubeRef} />
       </div>

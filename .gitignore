@@ -36,6 +36,13 @@ yarn-error.log*
 # vercel
 .vercel
 
+# cloudflare / opennext build output + local miniflare state
+/.open-next/
+/.wrangler/
+
+# local pre-optimization image backups (never deploy / never commit)
+/.image-originals/
+
 # typescript
 *.tsbuildinfo
 next-env.d.ts
