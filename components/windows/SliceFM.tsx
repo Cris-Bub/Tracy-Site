@@ -1,61 +1,116 @@
 'use client';
 
 import { useState, useEffect, useRef, useCallback } from 'react';
-import { TRACKS } from '@/lib/config';
 import { MediaIcon } from '@/components/MediaIcons';
-import { useDesktop } from '@/context/DesktopContext';
+import { resolveSrc } from '@/lib/media';
 
-function parseDur(d: string) {
-  const [m, s] = d.split(':');
-  return +m * 60 + +s;
-}
+type Song = { id: number; title: string; artist: string; r2_key: string; duration: string | null; duration_s: number | null };
+
 function fmtTime(s: number) {
+  if (!Number.isFinite(s) || s < 0) return '0:00';
   return `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 }
 
 export default function SliceFM() {
-  const { state } = useDesktop();
-  const isOpen = state.windows.fm?.isOpen ?? false;
+  const [songs, setSongs] = useState<Song[]>([]);
+  const [loaded, setLoaded] = useState(false);
   const [cur, setCur] = useState(0);
-  const [playing, setPlaying] = useState(true);
-  const [t, setT] = useState(121);
-  const scrubRef = useRef<HTMLDivElement>(null);
+  const [playing, setPlaying] = useState(false);
+  const [t, setT] = useState(0);
+  const [dur, setDur] = useState(0);
+  const audioRef = useRef<HTMLAudioElement | null>(null);
+  // True once the visitor has hit play/shuffle/a track once — gates autoplay on
+  // track-change so we never call .play() without a prior user gesture.
+  const userStartedRef = useRef(false);
 
-  const dur = parseDur(TRACKS[cur].d);
-
-  // Don't tick the (faked) playback clock while the window is closed.
   useEffect(() => {
-    if (!playing || !isOpen) return;
-    const id = setInterval(() => {
-      setT(prev => {
-        if (prev >= dur) { setCur(c => (c + 1) % TRACKS.length); return 0; }
-        return prev + 1;
-      });
-    }, 1000);
-    return () => clearInterval(id);
-  }, [playing, dur, isOpen]);
+    fetch('/api/songs')
+      .then((r) => r.json() as Promise<{ songs: Song[] }>)
+      .then((d) => setSongs(d.songs ?? []))
+      .catch(() => {})
+      .finally(() => setLoaded(true));
+  }, []);
 
-  const next = useCallback(() => { setCur(c => (c + 1) % TRACKS.length); setT(0); }, []);
-  const prev = useCallback(() => { setT(p => { if (p > 3) { return 0; } setCur(c => (c - 1 + TRACKS.length) % TRACKS.length); return 0; }); }, []);
-  const shuffle = useCallback(() => { setCur(Math.floor(Math.random() * TRACKS.length)); setT(0); setPlaying(true); }, []);
+  const song = songs[cur];
+
+  // Load the new track whenever the current index (or its src) changes.
+  useEffect(() => {
+    const a = audioRef.current;
+    if (!a || !song) return;
+    a.src = resolveSrc(song.r2_key);
+    a.currentTime = 0;
+    setT(0);
+    setDur(0);
+    a.load();
+    if (userStartedRef.current) a.play().catch(() => {});
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [cur, song?.r2_key]);
+
+  const next = useCallback(() => {
+    setCur((c) => (songs.length ? (c + 1) % songs.length : 0));
+  }, [songs.length]);
+
+  const prev = useCallback(() => {
+    const a = audioRef.current;
+    if (a && a.currentTime > 3) { a.currentTime = 0; setT(0); return; }
+    setCur((c) => (songs.length ? (c - 1 + songs.length) % songs.length : 0));
+  }, [songs.length]);
+
+  const shuffle = useCallback(() => {
+    userStartedRef.current = true;
+    setCur((c) => {
+      if (songs.length < 2) return c;
+      let n = c;
+      while (n === c) n = Math.floor(Math.random() * songs.length);
+      return n;
+    });
+  }, [songs.length]);
+
+  const togglePlay = useCallback(() => {
+    const a = audioRef.current;
+    if (!a || !song) return;
+    if (a.paused) { userStartedRef.current = true; a.play().catch(() => {}); }
+    else a.pause();
+  }, [song]);
 
   const handleScrub = (e: React.MouseEvent<HTMLDivElement>) => {
+    const a = audioRef.current;
+    if (!a || !dur) return;
     const r = e.currentTarget.getBoundingClientRect();
-    const pct = (e.clientX - r.left) / r.width;
-    setT(Math.floor(pct * dur));
+    const pct = Math.min(1, Math.max(0, (e.clientX - r.left) / r.width));
+    a.currentTime = pct * dur;
+    setT(a.currentTime);
   };
 
-  const barPct = Math.min(100, (t / dur) * 100);
+  const barPct = dur ? Math.min(100, (t / dur) * 100) : 0;
+
+  if (loaded && songs.length === 0) {
+    return (
+      <div className="lcd">
+        <div className="marquee"><b>no tracks yet</b></div>
+        <div className="sub"><span>tracy&apos;s loading the aux ♫</span></div>
+      </div>
+    );
+  }
 
   return (
     <>
+      <audio
+        ref={audioRef}
+        preload="metadata"
+        onLoadedMetadata={(e) => setDur(e.currentTarget.duration || 0)}
+        onTimeUpdate={(e) => setT(e.currentTarget.currentTime)}
+        onEnded={next}
+        onPlay={() => setPlaying(true)}
+        onPause={() => setPlaying(false)}
+      />
       <div className="lcd">
-        <div className="marquee"><b>{TRACKS[cur].t}</b></div>
+        <div className="marquee"><b>{song ? `${song.title} — ${song.artist}` : '…'}</b></div>
         <div className="sub">
           <span>{playing ? '▶ playing' : '❚❚ paused'}</span>
-          <span>{fmtTime(t)} / {TRACKS[cur].d}</span>
+          <span>{fmtTime(t)} / {dur ? fmtTime(dur) : (song?.duration || '--:--')}</span>
         </div>
-        <div className="scrub" ref={scrubRef} onClick={handleScrub}>
+        <div className="scrub" onClick={handleScrub}>
           <i style={{ width: barPct + '%' }} />
         </div>
       </div>
@@ -64,22 +119,22 @@ export default function SliceFM() {
       </div>
       <div className="controls">
         <div className="tbtn" onClick={prev} title="previous"><MediaIcon name="prev" /></div>
-        <div className="tbtn play" onClick={() => setPlaying(p => !p)} title={playing ? 'pause' : 'play'}>
+        <div className="tbtn play" onClick={togglePlay} title={playing ? 'pause' : 'play'}>
           <MediaIcon name={playing ? 'pause' : 'play'} size={17} />
         </div>
         <div className="tbtn" onClick={next} title="next"><MediaIcon name="next" /></div>
         <div className="tbtn" title="shuffle" onClick={shuffle}><MediaIcon name="shuffle" /></div>
       </div>
       <div className="playlist">
-        {TRACKS.map((tr, i) => (
+        {songs.map((s, i) => (
           <div
-            key={i}
+            key={s.id}
             className={`track ${i === cur ? 'now' : ''}`}
-            onClick={() => { setCur(i); setT(0); setPlaying(true); }}
+            onClick={() => { userStartedRef.current = true; setCur(i); }}
           >
             <span className="num">{i === cur ? '▶' : i + 1}</span>
-            <span className="tname">{tr.t}</span>
-            <span className="dur">{tr.d}</span>
+            <span className="tname">{s.title} — {s.artist}</span>
+            <span className="dur">{s.duration_s ? fmtTime(s.duration_s) : (s.duration || '--:--')}</span>
           </div>
         ))}
       </div>

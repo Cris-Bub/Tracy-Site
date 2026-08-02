@@ -1,16 +1,18 @@
 'use client';
 
 import { useDesktop } from '@/context/DesktopContext';
+import { useContent } from '@/context/ContentContext';
 import { useClock } from '@/hooks/useClock';
 
 export default function MenuBar() {
   const { toggleCRT } = useDesktop();
+  const { c } = useContent();
   const time = useClock();
 
   return (
     <div id="menubar">
       <div className="apple" title="slice" />
-      <span className="mname">slice hause</span>
+      <span className="mname">{c('menubar.brand', 'slice hause')}</span>
       <span className="mi hide-sm">File</span>
       <span className="mi hide-sm">Edit</span>
       <span className="mi hide-sm">Cuts</span>

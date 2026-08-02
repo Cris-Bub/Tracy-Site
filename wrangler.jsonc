@@ -12,9 +12,7 @@
     {
       "binding": "DB",
       "database_name": "slice-hause-db",
-      // Replace after: npx wrangler d1 create slice-hause-db
-      // (local dev works with this placeholder; --remote needs the real id)
-      "database_id": "REPLACE_AFTER_wrangler_d1_create",
+      "database_id": "48ca479c-ac43-4dc4-a84e-f380d41e2c8b",
       "migrations_dir": "migrations"
     }
   ],

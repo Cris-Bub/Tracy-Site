@@ -2,6 +2,7 @@
 
 import { createContext, useContext, useReducer, useCallback, useState } from 'react';
 import { BOOKSY } from '@/lib/config';
+import { getContent } from '@/context/ContentContext';
 import type { LightboxItem } from '@/components/Lightbox';
 
 interface QuickLook {
@@ -178,7 +179,7 @@ export function DesktopProvider({ children }: { children: React.ReactNode }) {
   const closeQuickLook = useCallback(() => setQuickLook(null), []);
 
   const doAction = useCallback((action: string) => {
-    if (action === 'booksy')    { window.open(BOOKSY, '_blank'); return; }
+    if (action === 'booksy')    { window.open(getContent('booksy_url', BOOKSY), '_blank'); return; }
     if (action === 'insta')     { openBrowser('insta'); return; }
     if (action === 'aboutPage') { openBrowser('about'); return; }
     if (action === 'about')     { openBrowser('about'); return; }

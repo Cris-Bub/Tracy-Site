@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState, useMemo } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { DesktopProvider, useDesktop } from '@/context/DesktopContext';
 import Window from '@/components/Window';
 import MenuBar from '@/components/MenuBar';
@@ -18,6 +18,7 @@ import Gallery from '@/components/windows/Gallery';
 import TracyClips from '@/components/windows/TracyClips';
 import Lightbox from '@/components/Lightbox';
 import { ICONS } from '@/lib/config';
+import { ContentProvider, useContent } from '@/context/ContentContext';
 
 const SPARK_COLORS = ['#ff7a2f', '#e85a8f', '#8a5ad9', '#2f7ad6', '#2ec5a8', '#ffd23f'];
 
@@ -51,16 +52,31 @@ function SparkleTrail({ containerRef }: { containerRef: React.RefObject<HTMLDivE
 
 function DesktopInner() {
   const { state, init, togglePeel, quickLook, closeQuickLook } = useDesktop();
+  const { c } = useContent();
   const [booted, setBooted] = useState(false);
   const screenRef = useRef<HTMLDivElement>(null);
   const tubeRef = useRef<HTMLDivElement>(null);
 
-  // Visitor count (faked client-side until /api/visits lands — see AGENTS.md Phase 2).
-  // Read + increment synchronously (client-only app, so localStorage is here at
-  // first render → no flash of the placeholder); persist the write in an effect.
-  const visits = useMemo(() => (+(localStorage.getItem('sh-visits') || 419)) + 1, []);
-  useEffect(() => { localStorage.setItem('sh-visits', String(visits)); }, [visits]);
-  const visitCount = String(visits).padStart(6, '0');
+  // Real global visitor count from D1 (/api/visits). POST once per browser session
+  // (atomic increment server-side), GET thereafter so refreshes don't inflate it.
+  const [visitCount, setVisitCount] = useState('000000');
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      try {
+        const first = !sessionStorage.getItem('sh-visited');
+        const res = await fetch('/api/visits', { method: first ? 'POST' : 'GET' });
+        const data = (await res.json()) as { count?: number };
+        if (first) sessionStorage.setItem('sh-visited', '1');
+        if (!cancelled && typeof data.count === 'number') {
+          setVisitCount(String(data.count).padStart(6, '0'));
+        }
+      } catch {
+        /* offline — keep the placeholder */
+      }
+    })();
+    return () => { cancelled = true; };
+  }, []);
 
   // Initialize window positions after mount
   useEffect(() => {
@@ -99,13 +115,13 @@ function DesktopInner() {
           ))}
 
           {/* Stickies — deliberate start: top-center on web, bottom shelf on phones. */}
-          <Sticky x={168} y={446} rot={-2.5} color="pink" mLeft={12} mBottom={72} wTop={555} wNudge={-324} html="HRS:<br/>tue–sat · 10–7<br/><b>walk-ins</b> if i'm free<br/>dm to lock a time" />
+          <Sticky x={168} y={446} rot={-2.5} color="pink" mLeft={12} mBottom={72} wTop={555} wNudge={-324} html={c('sticky.hours', "HRS:<br/>tue–sat · 10–7<br/><b>walk-ins</b> if i'm free<br/>dm to lock a time")} />
 
           {/* Decals — deliberate start: a centered row across the bottom on web,
               a bottom shelf on phones. */}
-          <Decal rx={24}  y={418} rot={5}  mRight={12} mBottom={112} wBottom={120} wDx={285}  bg="linear-gradient(#b06bff,#7a2fd0)" html="◄ ✦ slice webring ✦ ►" />
+          <Decal rx={24}  y={418} rot={5}  mRight={12} mBottom={112} wBottom={120} wDx={285}  bg="linear-gradient(#b06bff,#7a2fd0)" html={c('decal.webring', '◄ ✦ slice webring ✦ ►')} />
           <Decal x={280}  y={500} rot={2}  mRight={12} mBottom={74}  wBottom={120} wDx={0}    cls="lcd"                              html={`YOU R VISITOR #${visitCount}`} />
-          <Decal x={455}  y={108} rot={-6} wBottom={120} wDx={-285} cls="star" bg="linear-gradient(#ffd23f,#e8732a)" html="★ NEW ★ fall fades" />
+          <Decal x={455}  y={108} rot={-6} wBottom={120} wDx={-285} cls="star" bg="linear-gradient(#ffd23f,#e8732a)" html={c('decal.new', '★ NEW ★ fall fades')} />
 
           {/* Windows — only render after positions are initialized */}
           {state.initialized && (
@@ -151,7 +167,9 @@ function DesktopInner() {
 export default function Desktop() {
   return (
     <DesktopProvider>
-      <DesktopInner />
+      <ContentProvider>
+        <DesktopInner />
+      </ContentProvider>
     </DesktopProvider>
   );
 }
