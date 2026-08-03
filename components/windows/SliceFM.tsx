@@ -19,9 +19,13 @@ export default function SliceFM() {
   const [t, setT] = useState(0);
   const [dur, setDur] = useState(0);
   const audioRef = useRef<HTMLAudioElement | null>(null);
-  // True once the visitor has hit play/shuffle/a track once — gates autoplay on
-  // track-change so we never call .play() without a prior user gesture.
+  // True once playback has started (either the browser allowed real
+  // autoplay, or we fell back to muted autoplay) — gates autoplay on
+  // track-change so skip/shuffle keep playing without needing a fresh gesture.
   const userStartedRef = useRef(false);
+  // True while we're in the muted-autoplay fallback, waiting for the
+  // visitor's first interaction with the page to unmute.
+  const autoplayMutedRef = useRef(false);
 
   useEffect(() => {
     fetch('/api/songs')
@@ -33,7 +37,8 @@ export default function SliceFM() {
 
   const song = songs[cur];
 
-  // Load the new track whenever the current index (or its src) changes.
+  // Load the new track whenever the current index (or its src) changes, and
+  // try to play it — the very first load is where we attempt real autoplay.
   useEffect(() => {
     const a = audioRef.current;
     if (!a || !song) return;
@@ -42,9 +47,35 @@ export default function SliceFM() {
     setT(0);
     setDur(0);
     a.load();
-    if (userStartedRef.current) a.play().catch(() => {});
+    userStartedRef.current = true;
+    a.play().catch(() => {
+      // Autoplay-with-sound was blocked — fall back to muted autoplay, then
+      // unmute on the visitor's first interaction with the page (see the
+      // window-level listener below).
+      a.muted = true;
+      autoplayMutedRef.current = true;
+      a.play().catch(() => {});
+    });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [cur, song?.r2_key]);
+
+  // Unmute the moment the visitor interacts with the page at all, if we're
+  // still in the muted-autoplay fallback from above.
+  useEffect(() => {
+    const unmute = () => {
+      const a = audioRef.current;
+      if (!a || !autoplayMutedRef.current) return;
+      a.muted = false;
+      autoplayMutedRef.current = false;
+      a.play().catch(() => {});
+    };
+    addEventListener('pointerdown', unmute);
+    addEventListener('keydown', unmute);
+    return () => {
+      removeEventListener('pointerdown', unmute);
+      removeEventListener('keydown', unmute);
+    };
+  }, []);
 
   const next = useCallback(() => {
     setCur((c) => (songs.length ? (c + 1) % songs.length : 0));

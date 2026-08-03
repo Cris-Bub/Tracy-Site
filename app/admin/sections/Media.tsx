@@ -57,6 +57,7 @@ export function MusicSection() {
     kind: 'audio',
     accept: AUDIO_TYPES,
     maxBytes: AUDIO_MAX,
+    multiple: true,
     onPicked: async (up, file) => {
       const duration_s = Math.round(await probeDuration(file));
       const { title, artist } = splitName(file.name);
@@ -199,6 +200,7 @@ export function PhotosSection() {
     accept: PHOTO_TYPES,
     maxBytes: PHOTO_MAX,
     resize: true,
+    multiple: true,
     onPicked: async (up, file) => {
       const name = file.name.replace(/\.[^.]+$/, '').slice(0, 40) || 'new_fit';
       const res = await fetch('/api/admin/fits', {

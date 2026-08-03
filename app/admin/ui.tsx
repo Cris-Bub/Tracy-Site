@@ -53,10 +53,12 @@ export interface FilePickOpts {
   maxBytes: number;
   /** Photos get downscaled client-side before the size check, so a 12MP phone shot still fits. */
   resize?: boolean;
+  /** Accept and upload every file picked/dropped, one request each, instead of just the first. */
+  multiple?: boolean;
   onPicked: (up: { key: string; src: string; size: number }, file: File) => void | Promise<void>;
 }
 
-export function useFilePick({ kind, accept, maxBytes, resize, onPicked }: FilePickOpts) {
+export function useFilePick({ kind, accept, maxBytes, resize, multiple, onPicked }: FilePickOpts) {
   const inputRef = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
   const [drag, setDrag] = useState(false);
@@ -72,36 +74,42 @@ export function useFilePick({ kind, accept, maxBytes, resize, onPicked }: FilePi
   }, []);
 
   const handle = useCallback(
-    async (files: FileList | null) => {
-      const file = files?.[0];
-      if (!file) return;
-
-      // An empty file.type happens on some Android pickers — fall back to the
-      // extension rather than rejecting a file that's actually fine.
-      const type = file.type || guessType(file.name);
-      if (!accept.includes(type)) {
-        fail(`That’s not a file type this takes. Needs to be ${friendlyTypes(accept)}.`);
-        return;
-      }
+    async (fileList: FileList | null) => {
+      const all = fileList ? Array.from(fileList) : [];
+      const files = multiple ? all : all.slice(0, 1);
+      if (!files.length) return;
 
       setError(null);
       setBusy(true);
       try {
-        let blob: Blob = file;
-        if (resize) blob = await resizeImage(file);
-        if (blob.size > maxBytes) {
-          fail(`That file is ${fmtBytes(blob.size)} — the limit is ${fmtBytes(maxBytes)}. Try a shorter or smaller one.`);
-          return;
+        // Uploaded one at a time (not in parallel) so a batch drop doesn't
+        // slam the Worker with N simultaneous buffered uploads.
+        for (const file of files) {
+          // An empty file.type happens on some Android pickers — fall back to
+          // the extension rather than rejecting a file that's actually fine.
+          const type = file.type || guessType(file.name);
+          if (!accept.includes(type)) {
+            fail(`“${file.name}” isn’t a file type this takes. Needs to be ${friendlyTypes(accept)}.`);
+            continue;
+          }
+          try {
+            let blob: Blob = file;
+            if (resize) blob = await resizeImage(file);
+            if (blob.size > maxBytes) {
+              fail(`“${file.name}” is ${fmtBytes(blob.size)} — the limit is ${fmtBytes(maxBytes)}. Try a shorter or smaller one.`);
+              continue;
+            }
+            const up = await uploadFile(kind, blob);
+            await onPicked(up, file);
+          } catch (e) {
+            fail(e instanceof Error ? e.message : `“${file.name}” failed to upload`);
+          }
         }
-        const up = await uploadFile(kind, blob);
-        await onPicked(up, file);
-      } catch (e) {
-        fail(e instanceof Error ? e.message : 'Upload failed — try again');
       } finally {
         setBusy(false);
       }
     },
-    [accept, maxBytes, resize, kind, onPicked, fail],
+    [accept, maxBytes, resize, multiple, kind, onPicked, fail],
   );
 
   const open = useCallback(() => inputRef.current?.click(), []);
@@ -117,6 +125,7 @@ export function useFilePick({ kind, accept, maxBytes, resize, onPicked }: FilePi
       ref={inputRef}
       type="file"
       accept={accept.join(',')}
+      multiple={multiple}
       style={{ display: 'none' }}
       onChange={(e) => { void handle(e.target.files); e.target.value = ''; }}
     />
