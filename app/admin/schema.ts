@@ -48,7 +48,7 @@ export interface SectionDef {
   /** Sits under the section title: what this whole screen controls. */
   blurb: string;
   /** Bespoke sections (media, moderation) render their own body. */
-  custom?: 'home' | 'music' | 'photos' | 'board' | 'clips';
+  custom?: 'home' | 'music' | 'photos' | 'board' | 'clips' | 'files';
   groups: GroupDef[];
 }
 
@@ -173,6 +173,18 @@ export const SECTIONS: SectionDef[] = [
     title: 'fits',
     blurb: 'The pink photo folder. Everything here shows up in the gallery, in the order you set.',
     custom: 'photos',
+    groups: [],
+  },
+
+  // ------------------------------------------------------------------
+  {
+    id: 'files',
+    nav: 'Files & Folders',
+    icon: '❐',
+    title: 'Files & Folders',
+    blurb:
+      'Everything sitting on your desktop. The icons that came with your site are up top — rename them or swap their photos. Below that, folders, notes and shortcuts you add yourself.',
+    custom: 'files',
     groups: [],
   },
 

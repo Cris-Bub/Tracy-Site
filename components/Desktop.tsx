@@ -16,8 +16,17 @@ import Browser from '@/components/windows/Browser';
 import MessageBoard from '@/components/windows/MessageBoard';
 import Gallery from '@/components/windows/Gallery';
 import TracyClips from '@/components/windows/TracyClips';
+import FolderWindow from '@/components/windows/FolderWindow';
+import NoteWindow from '@/components/windows/NoteWindow';
 import Lightbox from '@/components/Lightbox';
-import { ICONS } from '@/lib/config';
+import { ICONS, PHOTO_ICONS } from '@/lib/config';
+import { resolveSrc } from '@/lib/media';
+import {
+  itemFilename,
+  itemMeta,
+  layoutDesktopItems,
+  type DesktopItem,
+} from '@/lib/desktopItems';
 import { ContentProvider, useContent } from '@/context/ContentContext';
 
 const SPARK_COLORS = ['#ff7a2f', '#e85a8f', '#8a5ad9', '#2f7ad6', '#2ec5a8', '#ffd23f'];
@@ -51,11 +60,94 @@ function SparkleTrail({ containerRef }: { containerRef: React.RefObject<HTMLDivE
 }
 
 function DesktopInner() {
-  const { state, init, togglePeel, quickLook, closeQuickLook } = useDesktop();
+  const { state, init, togglePeel, quickLook, closeQuickLook, openFolder, openNote, openQuickLook } = useDesktop();
   const { c } = useContent();
   const [booted, setBooted] = useState(false);
   const screenRef = useRef<HTMLDivElement>(null);
   const tubeRef = useRef<HTMLDivElement>(null);
+
+  // The screen's live size. Windows are laid out ONCE from it, but Tracy's
+  // icons re-flow on every resize, so it's mirrored into local state too.
+  const [screenSize, setScreenSize] = useState({ w: 0, h: 0 });
+  const placedRef = useRef(false);
+  useEffect(() => {
+    const screen = screenRef.current;
+    if (!screen) return;
+
+    // A page that mounts while its tab is hidden — a background tab, a restored
+    // session, an embedded webview — measures 0×0 here. Initialising off that
+    // laid the whole desktop out in phone mode (every window stacked at x=7)
+    // and never recovered, because init only ever ran once. So: wait for a real
+    // measurement, and keep watching for resizes after it.
+    const measure = () => {
+      const w = screen.clientWidth;
+      const h = screen.clientHeight;
+      if (!w || !h) return;
+      setScreenSize((prev) => (prev.w === w && prev.h === h ? prev : { w, h }));
+      // Window positions are placed once and then belong to the visitor —
+      // re-running this on every resize would yank back anything they dragged.
+      if (!placedRef.current) {
+        placedRef.current = true;
+        init(w, h);
+      }
+    };
+
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(screen);
+    return () => ro.disconnect();
+  }, [init]);
+
+  // Tracy's own folders and files (/admin → Files & Folders). These render on
+  // TOP of the built-in ICONS, which stay static in lib/config.ts by design.
+  const [items, setItems] = useState<DesktopItem[]>([]);
+  useEffect(() => {
+    let cancelled = false;
+    fetch('/api/desktop')
+      .then((r) => r.json() as Promise<{ items?: DesktopItem[] }>)
+      .then((d) => { if (!cancelled && d.items) setItems(d.items); })
+      .catch(() => { /* offline — the desktop just shows the built-ins */ });
+    return () => { cancelled = true; };
+  }, []);
+
+  const slots = layoutDesktopItems(items.length, screenSize.w, screenSize.h);
+  const openItem = (item: DesktopItem) => {
+    if (item.kind === 'folder') { openFolder(item.id); return; }
+    if (item.kind === 'note')   { openNote(item.id); return; }
+    if (item.kind === 'link')   { window.open(item.body, '_blank', 'noopener,noreferrer'); return; }
+    // A loose photo flips through the other loose photos in Quick Look.
+    const photos = items.filter((i) => i.kind === 'photo');
+    openQuickLook(
+      photos.map((p) => ({ name: itemFilename(p), src: resolveSrc(p.r2_key) })),
+      photos.findIndex((p) => p.id === item.id),
+    );
+  };
+
+  // The built-in icons: positions stay art-directed in lib/config.ts, but their
+  // names (and the three loose photos) come from content keys Tracy edits in
+  // /admin → Files & Folders. See migration 0006.
+  const builtInPhotos = PHOTO_ICONS.map((i) => ({
+    name: c(`icon.${i.key}_label`, i.label),
+    src: resolveSrc(c(`icon.${i.key}_img`, i.src ?? '')),
+  }));
+
+  // The fits folder's "N items" line, from the real gallery rather than a
+  // number baked into the config that goes stale the moment he adds a photo.
+  const [fitCount, setFitCount] = useState<number | null>(null);
+  useEffect(() => {
+    let cancelled = false;
+    fetch('/api/fits')
+      .then((r) => r.json() as Promise<{ fits?: unknown[] }>)
+      .then((d) => { if (!cancelled && Array.isArray(d.fits)) setFitCount(d.fits.length); })
+      .catch(() => {});
+    return () => { cancelled = true; };
+  }, []);
+  const fitsLabel = fitCount == null ? null : `${fitCount} item${fitCount === 1 ? '' : 's'}`;
+
+  const openFolderItem = items.find((i) => i.id === state.folderId && i.kind === 'folder') ?? null;
+  // A note can live on the desktop or inside a folder, so look in both.
+  const allNotes = items.flatMap((i) => (i.kind === 'note' ? [i] : (i.children ?? []).filter((c2) => c2.kind === 'note')));
+  const openNoteItem = allNotes.find((n) => n.id === state.noteId) ?? null;
 
   // Real global visitor count from D1 (/api/visits). POST once per browser session
   // (atomic increment server-side), GET thereafter so refreshes don't inflate it.
@@ -77,14 +169,6 @@ function DesktopInner() {
     })();
     return () => { cancelled = true; };
   }, []);
-
-  // Initialize window positions after mount
-  useEffect(() => {
-    const screen = screenRef.current;
-    if (!screen) return;
-    const { clientWidth: sw, clientHeight: sh } = screen;
-    init(sw, sh);
-  }, [init]);
 
   // Boot splash
   useEffect(() => {
@@ -109,9 +193,38 @@ function DesktopInner() {
         <div id="desktop-screen" ref={screenRef} onPointerDown={handleDesktopClick}>
           <div id="wallmark" />
 
-          {/* Desktop icons */}
-          {ICONS.map(icon => (
-            <Icon key={icon.label} {...icon} />
+          {/* Desktop icons — the art-directed built-ins, then Tracy's own,
+              auto-placed into the lane the built-ins leave empty. */}
+          {ICONS.map(({ key, ...rest }) => {
+            const photoIdx = PHOTO_ICONS.findIndex(p => p.key === key);
+            return (
+              <Icon
+                key={key}
+                {...rest}
+                label={c(`icon.${key}_label`, rest.label)}
+                meta={key === 'fits' ? (fitsLabel ?? rest.meta) : rest.meta}
+                src={photoIdx >= 0 ? builtInPhotos[photoIdx].src : rest.src}
+                onOpen={photoIdx >= 0 ? () => openQuickLook(builtInPhotos, photoIdx) : undefined}
+              />
+            );
+          })}
+          {state.initialized && items.map((item, i) => (
+            <Icon
+              key={`di-${item.id}`}
+              label={itemFilename(item)}
+              meta={itemMeta(item)}
+              open=""
+              x={slots[i]?.x}
+              y={slots[i]?.y}
+              type={
+                item.kind === 'folder' ? `folder-${item.style || 'pnk'}`
+                  : item.kind === 'note' ? 'doc-note'
+                  : item.kind === 'link' ? 'link'
+                  : 'photo'
+              }
+              src={item.kind === 'photo' ? resolveSrc(item.r2_key) : undefined}
+              onOpen={() => openItem(item)}
+            />
           ))}
 
           {/* Stickies — deliberate start: top-center on web, bottom shelf on phones. */}
@@ -132,7 +245,7 @@ function DesktopInner() {
               <Window id="fm" title="Slice FM" subtitle="tracy's rotation" className="metal player dark" width={330}>
                 <SliceFM />
               </Window>
-              <Window id="gallery" title="fits 🔥" subtitle="17 items" className="gallery" width={430}>
+              <Window id="gallery" title={c('icon.fits_label', 'fits 🔥')} subtitle={fitsLabel ?? '17 items'} className="gallery" width={430}>
                 <Gallery />
               </Window>
               <Window id="browser" title="SliceScape" className="browser" width={404} fixedZ={6500}>
@@ -144,6 +257,22 @@ function DesktopInner() {
               <Window id="board" title="Slice's Message Board" className="board" width={268}>
                 <MessageBoard />
               </Window>
+              {openFolderItem && (
+                <Window
+                  id="folder"
+                  title={openFolderItem.name}
+                  subtitle={itemMeta(openFolderItem)}
+                  className="gallery folderwin"
+                  width={392}
+                >
+                  <FolderWindow folder={openFolderItem} />
+                </Window>
+              )}
+              {openNoteItem && (
+                <Window id="note" title={itemFilename(openNoteItem)} className="notewin" width={330}>
+                  <NoteWindow note={openNoteItem} />
+                </Window>
+              )}
             </>
           )}
         </div>

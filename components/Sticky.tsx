@@ -1,7 +1,8 @@
 'use client';
 
-import { useRef, useState, useLayoutEffect } from 'react';
+import { useRef, useState } from 'react';
 import { useDraggable } from '@/hooks/useDraggable';
+import { usePlaceOnce } from '@/hooks/usePlaceOnce';
 import { isMobileViewport } from '@/lib/viewport';
 
 interface StickyProps {
@@ -27,10 +28,10 @@ export default function Sticky({ x, y, rot = 0, color = '', html, mLeft, mBottom
   const getContainer = () => document.getElementById('desktop-screen');
 
   // Intentional starting position: bottom shelf on phones, top-center on web.
-  useLayoutEffect(() => {
+  // Runs once the screen is genuinely measurable — see usePlaceOnce.
+  usePlaceOnce((c) => {
     const elm = elmRef.current;
-    const c = getContainer();
-    if (!elm || !c) return;
+    if (!elm) return;
     if (isMobileViewport()) {
       if (mLeft == null || mBottom == null) return;
       setPos({ x: mLeft, y: c.clientHeight - mBottom - elm.offsetHeight });
@@ -38,7 +39,7 @@ export default function Sticky({ x, y, rot = 0, color = '', html, mLeft, mBottom
       if (wTop == null) return;
       setPos({ x: Math.round(c.clientWidth / 2 - elm.offsetWidth / 2 + (wNudge ?? 0)), y: wTop });
     }
-  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  });
 
   const onPointerDown = useDraggable(elmRef, {
     onDragEnd: (nx, ny) => setPos({ x: nx, y: ny }),

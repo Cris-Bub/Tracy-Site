@@ -12,6 +12,11 @@ export const TRACKS = [
 ];
 
 export interface IconConfig {
+  /** Stable id. Addresses this icon's editable content keys
+   *  (`icon.<key>_label`, and `icon.<key>_img` for the photos) and gives the
+   *  admin's Files & Folders tab something to list it under. Never change one
+   *  without a migration — the keys are already in the DB. */
+  key: string;
   label: string;
   meta?: string;
   open: string;
@@ -24,22 +29,32 @@ export interface IconConfig {
   src?: string;
 }
 
+// The icons that ship with the site. Their POSITIONS stay here on purpose —
+// this arrangement is art-directed around a deliberately empty middle lane
+// (which is where Tracy's own items land, see lib/desktopItems.ts). Their names
+// and photos are editable via the content keys above; see migration 0006.
 export const ICONS: IconConfig[] = [
-  { x: 38,  y: 50,  label: 'Book a Cut',           meta: 'Booksy.app',  open: 'book',     type: 'squircle-orange', badge: '1' },
-  { x: 42,  y: 188, label: 'about_tracy.html',      meta: '6 KB',        open: 'aboutPage',type: 'doc-html' },
-  { x: 38,  y: 322, label: 'tracy_clips.mov',       meta: '00:48',       open: 'mov',      type: 'photo-dark', ph: '▶ .MOV' },
-  { rx: 34, y: 46,  label: 'fits 🔥',               meta: '17 items',    open: 'gallery',  type: 'folder-pnk' },
-  { rx: 152,y: 74,  label: 'fresh_fade_07.JPG',     meta: '4608×3072',   open: 'gallery',  type: 'photo', src: '/assets/photos/slice-smilingWithClippers-studio-2.jpg' },
-  { rx: 34, y: 196, label: 'shop_vibes.JPG',        meta: '4608×3072',   open: 'gallery',  type: 'photo', src: '/assets/photos/slice-happy-playful.jpg' },
-  { rx: 150,y: 320, label: 'IMG_4302.JPG',          meta: '1.2 MB',      open: 'gallery',  type: 'photo', src: '/assets/photos/slice-thinking-upperbody-studioshot.jpg' },
+  { key: 'book',   x: 38,  y: 50,  label: 'Book a Cut',       meta: 'Booksy.app',  open: 'book',     type: 'squircle-orange', badge: '1' },
+  { key: 'about',  x: 42,  y: 188, label: 'about_tracy.html', meta: '6 KB',        open: 'aboutPage',type: 'doc-html' },
+  { key: 'clips',  x: 38,  y: 322, label: 'tracy_clips.mov',  meta: '00:48',       open: 'mov',      type: 'photo-dark', ph: '▶ .MOV' },
+  { key: 'fits',   rx: 34, y: 46,  label: 'fits 🔥',          meta: '17 items',    open: 'gallery',  type: 'folder-pnk' },
+  { key: 'photo1', rx: 152,y: 74,  label: 'fresh_fade_07.JPG',meta: '4608×3072',   open: 'gallery',  type: 'photo', src: '/assets/photos/slice-smilingWithClippers-studio-2.jpg' },
+  { key: 'photo2', rx: 34, y: 196, label: 'shop_vibes.JPG',   meta: '4608×3072',   open: 'gallery',  type: 'photo', src: '/assets/photos/slice-happy-playful.jpg' },
+  { key: 'photo3', rx: 150,y: 320, label: 'IMG_4302.JPG',     meta: '1.2 MB',      open: 'gallery',  type: 'photo', src: '/assets/photos/slice-thinking-upperbody-studioshot.jpg' },
 ];
 
-// The real image files sitting on the desktop (the .JPG icons) — double-clicking
-// one opens it in the same Quick-Look lightbox the gallery uses, and you can
-// flip between them. The .mov placeholder has no `src`, so it's excluded.
-export const DESKTOP_PHOTOS: { name: string; src: string }[] = ICONS
-  .filter((i): i is IconConfig & { src: string } => !!i.src && i.type.startsWith('photo'))
-  .map(i => ({ name: i.label, src: i.src }));
+/** The loose photo files on the desktop — the ones Tracy can rename and swap.
+ *  Everything else is a shortcut to a window. */
+export const PHOTO_ICONS = ICONS.filter((i) => i.type === 'photo');
+
+/** Which admin section edits what's *inside* each built-in icon. Powers the
+ *  "Edit what's in it →" deep-link on the Files & Folders tab. */
+export const ICON_EDITED_IN: Record<string, { section: string; what: string }> = {
+  book:  { section: 'booking', what: 'Book a Cut' },
+  about: { section: 'about',   what: 'About Me' },
+  clips: { section: 'clips',   what: 'Tracy Clips' },
+  fits:  { section: 'photos',  what: 'fits' },
+};
 
 export interface DockItemConfig {
   sep?: boolean;

@@ -79,7 +79,7 @@ which the D1 driver + R2 binding require. Confirmed: OpenNext 1.19.11 supports N
 Read this before touching the backend — it's the fast-orientation map so you don't have
 to re-derive the system from scratch. Update it whenever the shape of something changes.
 
-**Data model** — 6 tables, `migrations/0001_init.sql` (schema) + `0002_seed_content.sql`
+**Data model** — 7 tables, `migrations/0001_init.sql` (schema) + `0002_seed_content.sql`
 (23 text/link/richtext/image keys) + `0003_seed_media.sql` (17 fits + image content-keys,
 all pointing at the original `/public` paths so the site never renders blank before Tracy
 uploads anything):
@@ -97,6 +97,12 @@ uploads anything):
 - `media` — one row per uploaded R2 object (`r2_key, kind, bytes, mime`), written on every
   upload and deleted alongside its R2 object on every delete/replace. Not yet surfaced in
   a Storage-usage UI (nobody's built that tab), but the accounting is already there.
+- `desktop_items` — **Tracy's own folders and files on the desktop** (migration `0005`,
+  added 2026-08-02). Self-referencing: `parent_id NULL` = sits on the desktop,
+  `parent_id = <folder id>` = inside that folder. `kind` is `folder|photo|note|link`;
+  `body` holds a note's HTML or a link's URL, `r2_key` a photo, `style` a folder colour
+  (`pnk|blu|org|pur|ylw`). See "Desktop folders & files" below for the three rules that
+  are enforced in the API rather than the schema.
 
 **The content system** — `context/ContentContext.tsx` fetches `GET /api/content` once on
 mount and exposes `useContent().c(key, fallback)`. Every component that shows editable
@@ -154,6 +160,8 @@ formatting would be at risk from an aggressive sanitizer.
 | Route | Method(s) | Auth | Purpose |
 |---|---|---|---|
 | `/api/content` | GET, PUT | write only | read all content keys / update one |
+| `/api/desktop` | GET | no | Tracy's folders + files as a two-level tree |
+| `/api/admin/desktop`, `/[id]`, `/reorder` | POST/PUT/DELETE | yes | desktop item CRUD + per-level reorder |
 | `/api/board`, `/api/board/[id]` | GET, POST, DELETE | write only | public board feed+post, admin delete |
 | `/api/visits` | GET, POST | no | read count / atomic increment |
 | `/api/songs`, `/api/fits` | GET | no | public feeds (active rows only) |
@@ -165,10 +173,10 @@ formatting would be at risk from an aggressive sanitizer.
 
 **Admin UI** (`app/admin/`, rebuilt 2026-08-02 — see "Admin rebuild" below for the why).
 Files: `page.tsx` (session check + sign-in card only) → `store.tsx` (`AdminProvider`:
-one load of content/songs/fits/board, save actions, toasts, debounced writes) →
+one load of content/songs/fits/board/desktop, save actions, toasts, debounced writes) →
 `Panel.tsx` (shell + nav + hash routing) → `SectionForm.tsx` (generic schema-driven
-form) → `sections/{Home,Media,Board,Clips}.tsx` (bespoke screens) → `ui.tsx` (shared
-primitives) → `admin.css`.
+form) → `sections/{Home,Media,Board,Clips,Files}.tsx` (bespoke screens) → `ui.tsx`
+(shared primitives) → `admin.css`.
 
 **`schema.ts` is the important file.** It holds the panel's entire information
 architecture — sections, groups, field order, labels, plain-language `help`, and
@@ -204,9 +212,16 @@ Conventions worth keeping:
 `Browser`/`AboutTracy` → `about.*` (+`about.headshot_img`) · `MessageBoard` →
 `board.pinned`/`board.rules` (messages themselves come from `/api/board`, not `content`)
 · `Gallery` → `/api/fits` (static `FITS` from `lib/config.ts` is only a pre-load flash
-guard, not a fallback of record) · `SliceFM` → `/api/songs`. Desktop icon photos and
-`DOCK_ITEMS` are **intentionally still static** (`lib/config.ts` `ICONS`/`DOCK_ITEMS`) —
-a product call, not an oversight; don't wire them without checking with Cris first.
+guard, not a fallback of record) · `SliceFM` → `/api/songs` · the built-in desktop icons
+→ `icon.<key>_label` for every one, plus `icon.<key>_img` for the three loose photos
+(migration `0006`; `<key>` is `IconConfig.key` in `lib/config.ts` — `book`, `about`,
+`clips`, `fits`, `photo1..3`).
+
+**`ICONS` positions and `DOCK_ITEMS` are still static** in `lib/config.ts`. The icon
+*names and photos* became editable on 2026-08-02 (Cris asked, reversing the earlier
+"leave desktop icons alone" call) but their **x/y stays in code** — that arrangement is
+art-directed around the empty middle lane Tracy's own items fill. `DOCK_ITEMS` is
+unchanged and still a product call: don't wire it without checking with Cris.
 
 ## Admin rebuild (2026-08-02) — what the production data proved
 
@@ -251,6 +266,114 @@ or a file he doesn't have. So the rebuild targets exactly that:
   actual audio file and that a streaming link won't work, rather than leaving him stuck.
 - **No services/pricing feature.** Only the three existing badges became editable.
 - **Desktop icons + `DOCK_ITEMS` stay static** in `lib/config.ts` (unchanged prior call).
+  → **Partly reversed 2026-08-02**: the icons' names and photos are now editable (see
+  "Desktop folders & files"). Their positions, and all of `DOCK_ITEMS`, remain static.
+
+## Desktop folders & files (2026-08-02)
+
+Tracy can now put his **own** folders and files on the desktop from `/admin` →
+**Files & Folders**. Four kinds: `folder`, `photo`, `note` (opens in a TextEdit-style
+window), `link` (an internet shortcut). Files: `lib/desktopItems.ts` (types, caps,
+colours, `layoutDesktopItems`) · `app/api/desktop` + `app/api/admin/desktop/*` ·
+`components/windows/{FolderWindow,NoteWindow}.tsx` · `app/admin/sections/Files.tsx`.
+
+Three rules, all enforced in the **API**, not the schema — don't relax them without
+understanding why they're there:
+
+1. **Depth is capped at one level** (desktop → folder → files). A folder may never have
+   a parent and a folder may never be a child. Real nesting needs a real file browser;
+   this needs to stay double-click-simple.
+2. **Positions are NOT stored.** There is no x/y column. `layoutDesktopItems(n, sw, sh)`
+   places icons client-side from `sort_order` against the live screen size, filling the
+   lane the built-in icons deliberately leave empty — the middle column (x=168, 2 cols ×
+   3 rows) on a laptop, the band under the last row (3 cols × 2 rows) on a phone. Both
+   lanes hold exactly 6, which is why `DESKTOP_CAP = 6`. Tracy manages this from a phone
+   and the built-in icons are art-directed at fixed coords for a wide screen, so any
+   stored position would be wrong at some other size.
+3. **`link` bodies must be http(s)** (`isSafeUrl`). A `javascript:` or `data:` URL on a
+   desktop icon would be one-click XSS against every visitor.
+
+Caps: **6** desktop icons, **30** files per folder. Tracy's items are additive to the
+built-in `ICONS`, which keep their own art-directed positions.
+
+### The built-in icons are listed here too
+
+The tab originally showed only what Tracy added, so it read like his desktop was empty
+while his real one had seven icons on it. It now opens with **"Already on your
+desktop"** — all seven built-ins — above **"Your own files"**. Editable surface is
+deliberately narrow:
+
+- **every icon's name** → `icon.<key>_label`
+- **the three loose photos' image** → `icon.<key>_img` (upload → resize → R2, same
+  pipeline as everything else)
+- **nothing is deletable, and positions aren't editable.** "Book a Cut" *is* the booking
+  button and the fits folder *is* the gallery — a delete control there is a foot-gun with
+  no upside. Each shortcut instead links to the tab that edits its contents
+  (`ICON_EDITED_IN` in `lib/config.ts`), so the panel teaches Tracy where things live.
+  If he ever wants to hide one, add a reversible `icon.<key>_hidden` key — don't add
+  delete.
+
+`Icon.tsx` no longer owns the Quick-Look list for these: `Desktop.tsx` builds it from the
+live content keys and passes `onOpen`, because the photos are swappable now. The old
+`DESKTOP_PHOTOS` export is gone; `PHOTO_ICONS` replaced it.
+
+The `fits` icon's "N items" line and the gallery window's subtitle now come from the real
+`/api/fits` count instead of a hardcoded `17`, which went stale the moment Tracy added a
+photo.
+
+**`store.setContentValue(key, value)`** is the instant-save path this section uses —
+optimistic local echo + debounced PUT, so a single screen doesn't mix the two editing
+models. Form screens still stage and commit through the SaveBar with `saveContent`.
+
+Windows: folders and notes each get **one** window whose *contents* swap, driven by
+`state.folderId` / `state.noteId` — exactly the pattern `state.browserPage` already uses.
+Double-clicking a second folder re-points the existing window. No dynamic window
+registry, so every window id stays known to `calcInitialWindows`.
+
+### Landmine found while building this: zero-size mount
+
+`Desktop.tsx` used to call `init(sw, sh)` once in a mount effect. A page that mounts
+while its tab isn't laid out yet — a background tab, a restored session, an embedded
+webview, the Claude-Browser preview — reports `clientWidth/clientHeight` of **0**. That
+made `calcInitialWindows(0, 0)` take the phone branch on a 1254px desktop (every window
+stacked at x=7), and `Sticky`/`Decal` computed `y = 0 - offset` and vanished above the
+top of the screen — the hours sticky and two decals were simply **not visible**. It never
+recovered, because the placement only ever ran once.
+
+Fixed in two places, and both must stay:
+- `Desktop.tsx` measures under a `ResizeObserver` and only calls `init` once a **real**
+  size arrives; it also keeps a live `screenSize` in local state so Tracy's icons re-flow
+  on resize while window positions stay where the visitor dragged them.
+- `hooks/usePlaceOnce.ts` does the same for `Sticky` and `Decal` — run the placement once
+  the screen is genuinely measurable, then stop observing.
+
+Anything else that derives a position from `#desktop-screen`'s size must go through
+`usePlaceOnce` rather than a bare mount effect.
+
+## Admin visual language (restyled 2026-08-02)
+
+The panel used to look like generic admin boilerplate. It now wears the **same material
+language as the site it edits — Aqua**: brushed-metal title bar with traffic lights, a
+pinstriped desktop, a Finder source list with aqua-gel selection, gel pill buttons,
+inset form wells, a metal save-bar drawer, and a login card dressed as an OS window.
+Orange stays the *action* colour (the site's accent — Start Here, Save, page icons);
+aqua is *OS chrome* (selection, focus, navigation). Mirrors what the portfolio's admin
+does with its own site's material language.
+
+**What the styling is not allowed to cost** — these came out of watching what Tracy
+actually managed to edit, and a restyle must never regress them:
+- mobile-first; the sidebar only appears from 900px up
+- 16px inputs (iOS won't zoom on focus) and 44px minimum touch targets
+- body copy stays plain dark-on-white — **texture on chrome only**, never behind a
+  paragraph, a field or a label
+- no CRT, no scanlines, no custom cursor, no marquee, no motion behind content
+
+Two structural notes: the file rows in `sections/Files.tsx` are **cards** (icon+name on
+top, body full-width, controls in a footer) rather than three-column rows, because a
+note's rich-text editor squeezed into a middle column was ~180px wide on a phone. And
+folder/note thumbnails are **drawn in CSS**, not set as glyphs — the folder (`🗀`) and
+document characters render nearly identically in most system fonts, which made the two
+kinds indistinguishable at thumbnail size.
 
 ## Media size limits (as actually implemented)
 
@@ -309,6 +432,17 @@ No Storage-usage tab exists yet (optional, not built — see checklist).
 - [x] **Deployed v2 LIVE** — verified in production: upload→R2→serve→Range all confirmed against the real bucket/database, unauth upload still 401s, test data cleaned from prod after verification ✅
 - [ ] Storage tab (usage vs 10GB) — not built; optional nice-to-have, not required for Tracy to manage his media today
 
+**v3 — desktop folders/files + admin restyle (2026-08-02):**
+- [x] `desktop_items` table (migration `0005`) applied `--local` **and** `--remote` (2026-08-02) — 8 tables live in prod, verified via `sqlite_master`
+- [x] `GET /api/desktop` + `POST/PUT/DELETE /api/admin/desktop[/id|/reorder]`, depth/cap/URL rules enforced server-side
+- [x] Public side: new icon glyphs (folder colours, note, shortcut), `FolderWindow`, `NoteWindow`, viewport-aware auto-layout
+- [x] Admin **Files & Folders** section — create/rename/reorder/delete, drill into a folder, folder colours, note rich-text, link validation
+- [x] Admin restyled to the site's Aqua material language (mobile rules preserved — see "Admin visual language")
+- [x] Fixed the zero-size-mount bug that hid the hours sticky + two decals and laid the desktop out in phone mode (see the landmine above)
+- [x] Browser window (`.bpage`) scrolls again — `flex: 1` had cancelled its `height`, so the page grew instead of scrolling
+- [x] Built-in `ICONS` surfaced in the Files & Folders tab — names editable, the three loose photos swappable, shortcuts deep-link to the tab that edits their contents (migration `0006`, applied `--local` and `--remote`). Partly reverses the old "desktop icons stay static" call, at Cris's request.
+- [x] **Deployed LIVE 2026-08-02** (version `7c46d44f`). Verified against production: `/api/desktop` 200, all four `/api/admin/desktop*` writes 401 unauthenticated, existing feeds (content/songs/fits/visits) still 200, security headers intact, `.bpage` scrolls (392 visible / 747 content), sticky + all three decals back on-screen. Note: a newly deployed route can 404 for ~a minute while it propagates — retry before assuming the build dropped it.
+
 **later — on custom domain:**
 - [ ] (Cris) Cloudflare Access app on `slicehaus.net/admin`; swap password login → Access JWT (jose verify `Cf-Access-Jwt-Assertion`)
 
@@ -325,7 +459,12 @@ No Storage-usage tab exists yet (optional, not built — see checklist).
 3. **Cloudflare Access**: create a self-hosted app for `/admin` once the domain is active on Cloudflare; allow Tracy's email.
 4. **Node 22 LTS** for `npm run preview`/`deploy` (nvm/volta). ✅ handled per-deploy via nvm.
 5. **Real content**: Tracy's Booksy URL, IG handle — everything else (songs/photos/clip link) he can now set himself via `/admin`.
-6. **`wrangler secret put SESSION_SECRET`** (≥32 random bytes, e.g. `openssl rand -hex 32`) — activates the dedicated cookie-signing key so the session HMAC is no longer keyed by the admin password. Safe to deploy before setting it (falls back to `ADMIN_PASSWORD`); setting it later just invalidates outstanding sessions once. Also make sure `ADMIN_PASSWORD` itself is a long random secret (the real backstop for the interim login until Cloudflare Access lands).
+6. **Migration `0005_desktop_items.sql`** — applied `--local` and `--remote` ✅ (2026-08-02).
+   Production starts empty (`/api/desktop` → `{"items":[]}`), which is correct: it's
+   Tracy's to fill from `/admin` → Files & Folders. Local D1 additionally has three sample
+   items (a "shop pics" folder, a prices note, a booksy shortcut) seeded while building the
+   feature — they exist **only** locally and never reach production; delete them whenever.
+7. **`wrangler secret put SESSION_SECRET`** (≥32 random bytes, e.g. `openssl rand -hex 32`) — activates the dedicated cookie-signing key so the session HMAC is no longer keyed by the admin password. Safe to deploy before setting it (falls back to `ADMIN_PASSWORD`); setting it later just invalidates outstanding sessions once. Also make sure `ADMIN_PASSWORD` itself is a long random secret (the real backstop for the interim login until Cloudflare Access lands).
 
 ## 🎉 The payoff
 When **every box above is checked**, the assistant gets to yell **"OOOO CHILE 🎉"** — and not one second before.

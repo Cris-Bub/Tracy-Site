@@ -3,7 +3,7 @@
 import { useRef, useState } from 'react';
 import { useDraggable } from '@/hooks/useDraggable';
 import { useDesktop } from '@/context/DesktopContext';
-import { DESKTOP_PHOTOS, type IconConfig } from '@/lib/config';
+import { type IconConfig } from '@/lib/config';
 
 function IconGlyph({ type, ph, badge, src }: { type: string; ph?: string; badge?: string; src?: string }) {
   const phHtml = src
@@ -25,9 +25,24 @@ function IconGlyph({ type, ph, badge, src }: { type: string; ph?: string; badge?
   if (type === 'photo-dark') return (
     <div className="photo" style={{ background: '#0d0d0d' }}>{phHtml}</div>
   );
-  if (type === 'folder-pnk') return (
-    <div className="folder pnk">
+  // folder-pnk / folder-blu / folder-org / folder-pur / folder-ylw — the colour
+  // suffix is a class, so Tracy's folders and the built-in "fits" folder are
+  // the same object with a different paint job.
+  if (type.startsWith('folder-')) return (
+    <div className={`folder ${type.slice(7)}`}>
       <div className="back" /><div className="tab" /><div className="front" />
+    </div>
+  );
+  if (type === 'doc-note') return (
+    <div className="doc note">
+      <div className="lines"><i /><i /><i /><i /><i /></div>
+      <div className="ribbon">TXT</div>
+    </div>
+  );
+  if (type === 'link') return (
+    <div className="alias">
+      <div className="globe">◎</div>
+      <span className="arrow">↗</span>
     </div>
   );
   if (type === 'photo') return (
@@ -36,17 +51,19 @@ function IconGlyph({ type, ph, badge, src }: { type: string; ph?: string; badge?
   return null;
 }
 
-export default function Icon({ label, meta, open, x, y, rx, type, ph, badge, src }: IconConfig) {
-  const { doAction, openQuickLook } = useDesktop();
+/** Anything that opens something other than a plain window action passes
+ *  `onOpen` to take over the double-click — Tracy's own items, and the built-in
+ *  photo icons (whose Quick-Look list is built from live content in
+ *  Desktop.tsx, since the photos are swappable now). */
+// `key` is omitted: it addresses the icon's content keys and is used as React's
+// list key by the caller, but the component itself has no use for it — and
+// leaving it in the props type makes `<Icon key={k} {...icon} />` a collision.
+export default function Icon({ label, meta, open, x, y, rx, type, ph, badge, src, onOpen }: Omit<IconConfig, 'key'> & { onOpen?: () => void }) {
+  const { doAction } = useDesktop();
   const [selected, setSelected] = useState(false);
   const elmRef = useRef<HTMLDivElement>(null);
 
   const getContainer = () => document.getElementById('desktop-screen');
-
-  // A real image file on the desktop opens in the Quick-Look lightbox (and you
-  // can flip through the rest of the desktop photos); everything else runs its
-  // window action.
-  const isPhoto = !!src && type.startsWith('photo');
 
   const onPointerDown = useDraggable(elmRef, {
     getContainer,
@@ -55,12 +72,8 @@ export default function Icon({ label, meta, open, x, y, rx, type, ph, badge, src
       setSelected(true);
     },
     onDoubleClick: () => {
-      if (isPhoto) {
-        const i = DESKTOP_PHOTOS.findIndex(p => p.src === src);
-        openQuickLook(DESKTOP_PHOTOS, i < 0 ? 0 : i);
-      } else {
-        doAction(open);
-      }
+      if (onOpen) onOpen();
+      else doAction(open);
     },
     minY: 45,
   });

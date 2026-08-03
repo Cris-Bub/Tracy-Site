@@ -22,6 +22,10 @@ interface DesktopState {
   zTop: number;
   crtEnabled: boolean;
   browserPage: 'insta' | 'about' | null;
+  /** Which of Tracy's folders the (single) folder window is showing. */
+  folderId: number | null;
+  /** Which of his notes the (single) note window is showing. */
+  noteId: number | null;
   initialized: boolean;
   showDesktop: boolean;
   sw: number;
@@ -36,7 +40,9 @@ type Action =
   | { type: 'MOVE'; id: string; x: number; y: number }
   | { type: 'TOGGLE_CRT' }
   | { type: 'TOGGLE_PEEL' }
-  | { type: 'SET_BROWSER_PAGE'; page: 'insta' | 'about' };
+  | { type: 'SET_BROWSER_PAGE'; page: 'insta' | 'about' }
+  | { type: 'SET_FOLDER'; id: number }
+  | { type: 'SET_NOTE'; id: number };
 
 function calcInitialWindows(sw: number, sh: number): Record<string, WinState> {
   const BW = 350;
@@ -58,6 +64,11 @@ function calcInitialWindows(sw: number, sh: number): Record<string, WinState> {
       browser: mk(104),
       mov:     mk(105),
       board:   mk(101),
+      // Tracy's folders and notes share one window each — the *contents* swap,
+      // the way `browser` swaps between its two pages. Keeps every window a
+      // known id, so nothing here needs a dynamic window registry.
+      folder:  mk(100),
+      note:    mk(100),
     };
   }
 
@@ -70,6 +81,10 @@ function calcInitialWindows(sw: number, sh: number): Record<string, WinState> {
     browser: { isOpen: false, x: Math.max(40, bx - 120),          y: Math.max(44, by - 14), zIndex: 104 },
     mov:     { isOpen: false, x: Math.min(sw - 470, bx + 130),    y: by + 50,               zIndex: 105 },
     board:   { isOpen: true,  x: Math.min(sw - 280, bx + 195),    y: Math.max(46, by - 48), zIndex: 101 },
+    // Open to the right of the icon lane Tracy's items sit in, so a folder
+    // doesn't land on top of the icon that was just double-clicked.
+    folder:  { isOpen: false, x: Math.min(sw - 400, 330),         y: 96,                    zIndex: 100 },
+    note:    { isOpen: false, x: Math.min(sw - 340, 372),         y: 140,                   zIndex: 100 },
   };
 }
 
@@ -128,6 +143,10 @@ function reducer(state: DesktopState, action: Action): DesktopState {
       return { ...state, showDesktop: !state.showDesktop };
     case 'SET_BROWSER_PAGE':
       return { ...state, browserPage: action.page };
+    case 'SET_FOLDER':
+      return { ...state, folderId: action.id };
+    case 'SET_NOTE':
+      return { ...state, noteId: action.id };
     default:
       return state;
   }
@@ -143,6 +162,8 @@ interface DesktopContextType {
   togglePeel: () => void;
   doAction: (action: string) => void;
   openBrowser: (page: 'insta' | 'about') => void;
+  openFolder: (id: number) => void;
+  openNote: (id: number) => void;
   init: (sw: number, sh: number) => void;
   quickLook: QuickLook | null;
   openQuickLook: (items: LightboxItem[], index: number) => void;
@@ -157,6 +178,8 @@ export function DesktopProvider({ children }: { children: React.ReactNode }) {
     zTop: 100,
     crtEnabled: true,
     browserPage: 'about',
+    folderId: null,
+    noteId: null,
     initialized: false,
     showDesktop: false,
     sw: 0,
@@ -176,6 +199,16 @@ export function DesktopProvider({ children }: { children: React.ReactNode }) {
     dispatch({ type: 'SET_BROWSER_PAGE', page });
   }, []);
 
+  const openFolder = useCallback((id: number) => {
+    dispatch({ type: 'SET_FOLDER', id });
+    dispatch({ type: 'OPEN', id: 'folder' });
+  }, []);
+
+  const openNote = useCallback((id: number) => {
+    dispatch({ type: 'SET_NOTE', id });
+    dispatch({ type: 'OPEN', id: 'note' });
+  }, []);
+
   const [quickLook, setQuickLook] = useState<QuickLook | null>(null);
   const openQuickLook = useCallback((items: LightboxItem[], index: number) =>
     setQuickLook({ items, index: Math.max(0, index) }), []);
@@ -191,7 +224,7 @@ export function DesktopProvider({ children }: { children: React.ReactNode }) {
   }, [openWindow, openBrowser]);
 
   return (
-    <DesktopContext.Provider value={{ state, focusWindow, openWindow, closeWindow, moveWindow, toggleCRT, togglePeel, doAction, openBrowser, init, quickLook, openQuickLook, closeQuickLook }}>
+    <DesktopContext.Provider value={{ state, focusWindow, openWindow, closeWindow, moveWindow, toggleCRT, togglePeel, doAction, openBrowser, openFolder, openNote, init, quickLook, openQuickLook, closeQuickLook }}>
       {children}
     </DesktopContext.Provider>
   );

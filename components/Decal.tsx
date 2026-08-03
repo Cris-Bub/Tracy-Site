@@ -1,7 +1,8 @@
 'use client';
 
-import { useRef, useState, useLayoutEffect } from 'react';
+import { useRef, useState } from 'react';
 import { useDraggable } from '@/hooks/useDraggable';
+import { usePlaceOnce } from '@/hooks/usePlaceOnce';
 import { isMobileViewport } from '@/lib/viewport';
 
 interface DecalProps {
@@ -29,11 +30,11 @@ export default function Decal({ x, rx, y, rot = 0, bg, cls = '', html, mBottom, 
 
   const getContainer = () => document.getElementById('desktop-screen');
 
-  // Intentional starting position: bottom shelf on phones, bottom-center row on web.
-  useLayoutEffect(() => {
+  // Intentional starting position: bottom shelf on phones, bottom-center row on
+  // web. Runs once the screen is genuinely measurable — see usePlaceOnce.
+  usePlaceOnce((c) => {
     const elm = elmRef.current;
-    const c = getContainer();
-    if (!elm || !c) return;
+    if (!elm) return;
     if (isMobileViewport()) {
       if (mBottom == null) return;
       const left = mLeft != null ? mLeft : c.clientWidth - (mRight ?? 12) - elm.offsetWidth;
@@ -43,7 +44,7 @@ export default function Decal({ x, rx, y, rot = 0, bg, cls = '', html, mBottom, 
       const left = Math.round(c.clientWidth / 2 - elm.offsetWidth / 2 + (wDx ?? 0));
       setPos(p => ({ ...p, x: left, y: c.clientHeight - wBottom - elm.offsetHeight, useRight: false }));
     }
-  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  });
 
   const onPointerDown = useDraggable(elmRef, {
     onDragEnd: (nx, ny) => setPos(p => ({ ...p, x: nx, y: ny, useRight: false })),

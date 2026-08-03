@@ -1,6 +1,7 @@
 'use client';
 
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
+import type { DesktopItem } from '@/lib/desktopItems';
 
 // ---------------------------------------------------------------
 // Client-state layer for the admin. Holds the last-known server state
@@ -28,21 +29,33 @@ interface StoreShape {
   songs: Song[];
   fits: Fit[];
   messages: Message[];
+  /** Tracy's desktop folders + files, as a two-level tree. */
+  desktop: DesktopItem[];
   toastMsg: { msg: string; tone: 'ok' | 'bad'; key: number } | null;
 
   toast: (msg: string, tone?: 'ok' | 'bad') => void;
   saveContent: (patch: Record<string, string>) => Promise<void>;
   /** Debounced single-key write, for inline renames. */
   queueSave: (fn: () => Promise<unknown>, id: string) => void;
+  /**
+   * Optimistic + debounced write of ONE content key. This is the instant-save
+   * path used by the list screens (Files & Folders); the form screens stage
+   * their edits and commit through the SaveBar with `saveContent` instead.
+   */
+  setContentValue: (key: string, value: string) => void;
 
   reloadSongs: () => Promise<void>;
   reloadFits: () => Promise<void>;
   reloadBoard: () => Promise<void>;
+  reloadDesktop: () => Promise<void>;
 
   patchSong: (id: number, patch: Partial<Song>) => void;
   patchFit: (id: number, patch: Partial<Fit>) => void;
+  /** Optimistic edit of one desktop item, at either level of the tree. */
+  patchDesktop: (id: number, patch: Partial<DesktopItem>) => void;
   setSongs: (s: Song[]) => void;
   setFits: (f: Fit[]) => void;
+  setDesktop: (d: DesktopItem[]) => void;
 }
 
 const Ctx = createContext<StoreShape | null>(null);
@@ -64,6 +77,7 @@ export function AdminProvider({ children }: { children: ReactNode }) {
   const [songs, setSongs] = useState<Song[]>([]);
   const [fits, setFits] = useState<Fit[]>([]);
   const [messages, setMessages] = useState<Message[]>([]);
+  const [desktop, setDesktop] = useState<DesktopItem[]>([]);
   const [toastMsg, setToastMsg] = useState<StoreShape['toastMsg']>(null);
 
   const toastTimer = useRef<number | undefined>(undefined);
@@ -78,8 +92,9 @@ export function AdminProvider({ children }: { children: ReactNode }) {
       json<{ songs?: Song[] }>('/api/songs'),
       json<{ fits?: Fit[] }>('/api/fits'),
       json<{ messages?: Message[] }>('/api/board'),
+      json<{ items?: DesktopItem[] }>('/api/desktop'),
     ])
-      .then(([c, s, f, b]) => {
+      .then(([c, s, f, b, d]) => {
         if (!alive) return;
         const map: Record<string, string> = {};
         (c.content ?? []).forEach((r) => { map[r.key] = r.value ?? ''; });
@@ -87,6 +102,7 @@ export function AdminProvider({ children }: { children: ReactNode }) {
         setSongs(s.songs ?? []);
         setFits(f.fits ?? []);
         setMessages(b.messages ?? []);
+        setDesktop(d.items ?? []);
         setLoading(false);
       })
       .catch(() => { if (alive) setLoading(false); });
@@ -141,6 +157,24 @@ export function AdminProvider({ children }: { children: ReactNode }) {
     );
   }, [toast]);
 
+  // Echo locally first so typing never lags behind the network, then write once
+  // the keystrokes stop. Same shape as the inline renames on the media screens.
+  const setContentValue = useCallback((key: string, value: string) => {
+    setContent((c) => ({ ...c, [key]: value }));
+    queueSave(
+      () =>
+        fetch('/api/content', {
+          method: 'PUT',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ key, value }),
+        }).then((r) => {
+          if (!r.ok) throw new Error(String(r.status));
+          return r;
+        }),
+      `content:${key}`,
+    );
+  }, [queueSave]);
+
   const reloadSongs = useCallback(async () => {
     setSongs((await json<{ songs?: Song[] }>('/api/songs')).songs ?? []);
   }, []);
@@ -158,13 +192,31 @@ export function AdminProvider({ children }: { children: ReactNode }) {
     setFits((list) => list.map((f) => (f.id === id ? { ...f, ...patch } : f)));
   }, []);
 
+  const reloadDesktop = useCallback(async () => {
+    setDesktop((await json<{ items?: DesktopItem[] }>('/api/desktop')).items ?? []);
+  }, []);
+
+  // An item can sit on the desktop or inside a folder, so the patch walks both
+  // levels rather than assuming the flat shape the other lists have.
+  const patchDesktop = useCallback((id: number, patch: Partial<DesktopItem>) => {
+    setDesktop((list) =>
+      list.map((it) =>
+        it.id === id
+          ? { ...it, ...patch }
+          : it.children
+            ? { ...it, children: it.children.map((ch) => (ch.id === id ? { ...ch, ...patch } : ch)) }
+            : it,
+      ),
+    );
+  }, []);
+
   return (
     <Ctx.Provider
       value={{
-        loading, content, songs, fits, messages, toastMsg,
-        toast, saveContent, queueSave,
-        reloadSongs, reloadFits, reloadBoard,
-        patchSong, patchFit, setSongs, setFits,
+        loading, content, songs, fits, messages, desktop, toastMsg,
+        toast, saveContent, queueSave, setContentValue,
+        reloadSongs, reloadFits, reloadBoard, reloadDesktop,
+        patchSong, patchFit, patchDesktop, setSongs, setFits, setDesktop,
       }}
     >
       {children}

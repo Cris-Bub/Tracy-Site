@@ -7,6 +7,7 @@ import SectionForm from './SectionForm';
 import HomeSection from './sections/Home';
 import BoardSection from './sections/Board';
 import ClipsSection from './sections/Clips';
+import FilesSection from './sections/Files';
 import { MusicSection, PhotosSection } from './sections/Media';
 
 // ---------------------------------------------------------------
@@ -64,8 +65,11 @@ export default function Panel({ onLogout }: { onLogout: () => void }) {
 
   return (
     <div className="ad-shell">
+      {/* The panel is one more window in Tracy's OS: traffic lights on the
+          left, the title centred, the actions where a toolbar would be. */}
       <header className="ad-topbar">
-        <span className="ad-brand">✂ Slice Haus</span>
+        <span className="ad-lights" aria-hidden><i /><i /><i /></span>
+        <span className="ad-brand">✂ Slice Haus<span className="ad-brand-sub"> — control panel</span></span>
         <div className="ad-topbar-actions">
           <a href="/" target="_blank" rel="noreferrer noopener" className="ad-toplink">View site ↗</a>
           <button type="button" className="ad-toplink" onClick={() => void logout()}>Log out</button>
@@ -94,6 +98,7 @@ export default function Panel({ onLogout }: { onLogout: () => void }) {
           {section.custom === 'photos' && <PhotosSection />}
           {section.custom === 'board' && <BoardSection />}
           {section.custom === 'clips' && <ClipsSection />}
+          {section.custom === 'files' && <FilesSection onGo={go} />}
           {!section.custom && <SectionForm key={section.id} section={section} />}
         </div>
       </main>

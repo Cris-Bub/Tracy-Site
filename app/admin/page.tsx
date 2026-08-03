@@ -64,21 +64,29 @@ function Login({ onAuthed }: { onAuthed: () => void }) {
   };
 
   return (
+    // Dressed as an OS window so the very first screen already looks like the
+    // site it edits, not like a generic admin login.
     <form className="ad-login" onSubmit={submit}>
-      <div className="ad-login-mark" aria-hidden>✂</div>
-      <h1>Slice Haus</h1>
-      <p>Sign in to edit your site</p>
-      <input
-        type="password"
-        autoFocus
-        autoComplete="current-password"
-        placeholder="Password"
-        value={pw}
-        onChange={(e) => setPw(e.target.value)}
-        aria-label="Password"
-      />
-      {err && <div className="ad-login-err">{err}</div>}
-      <button type="submit" disabled={busy}>{busy ? 'Signing in…' : 'Sign in'}</button>
+      <div className="ad-login-bar">
+        <span className="ad-login-lights" aria-hidden><i /><i /><i /></span>
+        <span>Authenticate</span>
+      </div>
+      <div className="ad-login-inner">
+        <div className="ad-login-mark" aria-hidden>✂</div>
+        <h1>Slice Haus</h1>
+        <p>Sign in to edit your site</p>
+        <input
+          type="password"
+          autoFocus
+          autoComplete="current-password"
+          placeholder="Password"
+          value={pw}
+          onChange={(e) => setPw(e.target.value)}
+          aria-label="Password"
+        />
+        {err && <div className="ad-login-err">{err}</div>}
+        <button type="submit" disabled={busy}>{busy ? 'Signing in…' : 'Sign in'}</button>
+      </div>
     </form>
   );
 }

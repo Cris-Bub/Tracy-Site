@@ -219,6 +219,13 @@ button { font-family: var(--ui); border: none; background: none; cursor: var(--c
 .folder.pnk .back { background: linear-gradient(#ffc2e0, #ff7ab8 55%, #e85a8f); }
 .folder.pnk .tab { background: linear-gradient(#ffd0e8, #ff9ec9); }
 .folder.pnk .front { background: linear-gradient(rgba(255,255,255,.85), #ffb8da 30%, #f06aa8); }
+/* `blu` is the stock Aqua folder, so it only needs to exist as a class name. */
+.folder.pur .back { background: linear-gradient(#dcc2ff, #a97ae8 55%, #8a5ad9); }
+.folder.pur .tab { background: linear-gradient(#e6d2ff, #bb9aef); }
+.folder.pur .front { background: linear-gradient(rgba(255,255,255,.85), #d3b8ff 30%, #9a6ae2); }
+.folder.ylw .back { background: linear-gradient(#ffeeae, #ffd23f 55%, #e8b21a); }
+.folder.ylw .tab { background: linear-gradient(#fff3c4, #ffdd6e); }
+.folder.ylw .front { background: linear-gradient(rgba(255,255,255,.9), #ffe693 30%, #f4c62a); }
 
 /* app squircle */
 .squircle {
@@ -259,6 +266,28 @@ button { font-family: var(--ui); border: none; background: none; cursor: var(--c
 .doc.htm .ribbon { background: #2e9b57; }
 .doc.htm .mark { font-size: 16px; color: #2e9b57; top: 13px; }
 .doc .mark { position: absolute; top: 9px; left: 0; right: 0; text-align: center; font-size: 22px; }
+
+/* text note — ruled "typing" instead of a big glyph */
+.doc.note .ribbon { background: #6b6b73; }
+.doc.note .lines { position: absolute; left: 7px; right: 7px; top: 10px; display: flex; flex-direction: column; gap: 5px; }
+.doc.note .lines i { display: block; height: 2px; border-radius: 1px; background: #c3c8ce; }
+.doc.note .lines i:nth-child(2) { width: 78%; }
+.doc.note .lines i:nth-child(4) { width: 62%; }
+.doc.note .lines i:last-child { width: 40%; }
+
+/* internet shortcut (alias) */
+.alias { width: 62px; height: 62px; position: relative; }
+.alias .globe {
+  width: 58px; height: 58px; border-radius: 50%; display: flex; align-items: center; justify-content: center;
+  font-size: 30px; color: #fff; text-shadow: 0 1px 2px rgba(0,0,0,.35);
+  background: radial-gradient(circle at 42% 28%, #b7dcff, #2f7ad6 62%, #1c5296);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.7), 0 2px 4px rgba(0,0,0,.35);
+}
+.alias .arrow {
+  position: absolute; left: -2px; bottom: -1px; width: 21px; height: 21px; border-radius: 4px;
+  display: flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 700; color: #333;
+  background: linear-gradient(#fff, #dcdcdc); border: 1px solid #a9a9a9; box-shadow: 0 1px 2px rgba(0,0,0,.35);
+}
 
 /* photo / image file */
 .photo {
@@ -329,13 +358,14 @@ button { font-family: var(--ui); border: none; background: none; cursor: var(--c
 .window:not(.active) .titlebar { background: linear-gradient(#f4f4f4, #e3e3e3); }
 .window:not(.active) .light { filter: grayscale(.85) opacity(.7); }
 
-/* aqua scrollbar */
-.winbody::-webkit-scrollbar { width: 14px; height: 14px; }
-.winbody::-webkit-scrollbar-thumb {
+/* aqua scrollbar — .bpage is its own scroller inside the browser window, so it
+   gets the same treatment rather than inheriting the OS default. */
+.winbody::-webkit-scrollbar, .bpage::-webkit-scrollbar { width: 14px; height: 14px; }
+.winbody::-webkit-scrollbar-thumb, .bpage::-webkit-scrollbar-thumb {
   background: linear-gradient(90deg, #cfe0f4, #7fb0ee);
   border: 1px solid #6f9fd8; border-radius: 7px; background-clip: padding-box;
 }
-.winbody::-webkit-scrollbar-track { background: #eef1f4; }
+.winbody::-webkit-scrollbar-track, .bpage::-webkit-scrollbar-track { background: #eef1f4; }
 
 /* Aqua glossy button */
 .aqua-btn {
@@ -582,6 +612,50 @@ button { font-family: var(--ui); border: none; background: none; cursor: var(--c
 .grid .cell .photo { width: 100%; height: 84px; }
 .grid .cell .cap { font-size: 11px; color: #555; }
 
+/* ---- Tracy's own folders (admin → Files & Folders) ----------------
+   Same Finder chrome as the fits gallery, but the contents are mixed —
+   photos, notes and shortcuts — so each cell gets a name AND a kind line. */
+.folderwin .winbody { background: #fff; }
+.fld-grid {
+  display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px 10px; padding: 14px 12px;
+  max-height: 348px; overflow: auto;
+}
+.fld-cell {
+  display: flex; flex-direction: column; align-items: center; gap: 4px;
+  padding: 7px 4px 6px; border-radius: 7px; cursor: var(--cur), pointer;
+  transition: background .12s ease;
+}
+.fld-cell:hover { background: #eaf2fd; }
+.fld-cell:active { background: #d8e8fa; }
+.fld-glyph { height: 64px; display: flex; align-items: flex-end; justify-content: center; }
+.fld-glyph .photo { width: 72px; height: 56px; }
+.fld-name {
+  font-size: 11.5px; color: #1d1d1f; text-align: center; line-height: 1.2;
+  word-break: break-word; max-width: 100%;
+}
+.fld-meta { font-size: 10px; color: #8a8a90; }
+.fld-empty {
+  padding: 44px 20px; text-align: center; font-size: 12.5px; color: #8a8a90;
+  font-family: var(--ui);
+}
+
+/* ---- Tracy's notes, as a TextEdit document ---------------------- */
+.notewin .winbody { background: #fff; }
+.note-ruler {
+  display: flex; gap: 0; height: 17px; padding: 0 12px; align-items: flex-end;
+  background: linear-gradient(#f6f6f8, #e4e4e8); border-bottom: 1px solid #b9b9bf;
+}
+.note-ruler span { flex: 1; border-left: 1px solid #b0b0b8; height: 6px; }
+.note-body {
+  padding: 16px 18px 22px; font: 13px/1.62 var(--ui); color: #16161a;
+  max-height: 330px; overflow: auto; word-break: break-word;
+}
+.note-body .rainbow {
+  font-weight: 800;
+  background: linear-gradient(90deg, #e8217a, #e8732a, #caa20a, #2e9b57, #2f7ad6, #8a5ad9);
+  -webkit-background-clip: text; background-clip: text; color: transparent;
+}
+
 /* ============================================================
    BROWSER — SliceScape Navigator
    ============================================================ */
@@ -612,7 +686,17 @@ button { font-family: var(--ui); border: none; background: none; cursor: var(--c
 .bmk { padding: 2px 9px; border-radius: 9px; background: #fff; border: 1px solid #b8bec6; cursor: var(--cur), pointer; color: #345; }
 .bmk:hover { background: var(--aqua); border-color: var(--aqua); color: #fff; }
 .bmk.on { background: #d6e6fa; border-color: #7fa8d8; font-weight: 700; }
-.bpage { flex: 1; height: 392px; overflow: auto; background: #fff; }
+/* The page area is the scroller. flex-basis MUST stay `auto` so the height
+   below is the real base size — with `flex: 1` (basis 0%) inside a window that
+   has no fixed height, the flex base collapsed and the auto min-size grew the
+   page to fit its whole content instead, so the window ran off the bottom of
+   the screen and there was never anything to scroll. min-height:0 stops that
+   auto min-size doing the same thing again. */
+.bpage {
+  flex: 1 1 auto; min-height: 0;
+  height: min(392px, calc(100dvh - 215px));
+  overflow: auto; -webkit-overflow-scrolling: touch; background: #fff;
+}
 .bpage .igwrap { display: flex; justify-content: center; padding: 10px; }
 
 /* about_tracy y2k page */
