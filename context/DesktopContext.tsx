@@ -79,7 +79,10 @@ function reducer(state: DesktopState, action: Action): DesktopState {
       return {
         ...state,
         windows: calcInitialWindows(action.sw, action.sh),
-        zTop: 110,
+        // Matches book's starting zIndex (106, the highest in
+        // calcInitialWindows) so it renders `active` — focused — on first
+        // paint instead of dulled until the visitor clicks it.
+        zTop: 106,
         initialized: true,
         sw: action.sw,
         sh: action.sh,

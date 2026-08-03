@@ -48,10 +48,24 @@ button { font-family: var(--ui); border: none; background: none; cursor: var(--c
   overflow: hidden;
   transform: translateZ(0);
   z-index: 0;
+  /* Site-wide color grade: plain CSS filter functions (not an SVG url()
+     filter — that path forces slow software compositing in Safari,
+     especially over the animated wallpaper/CRT layers, and was laggy).
+     Deepens + saturates everything in the tube. */
+  filter: saturate(1.216) contrast(1.06);
   box-shadow:
     0 38px 90px -12px rgba(0,0,0,.85),
     0 10px 26px rgba(0,0,0,.6),
     0 0 0 1px rgba(0,0,0,.9);
+}
+
+/* Cancel the grade on real photo content — a descendant can't opt out of
+   an ancestor's CSS filter, so every <img> under #tube runs the exact
+   reciprocal filter (reversed order) to net out to a no-op. If you retune
+   #tube's saturate/contrast above, these must become their reciprocals
+   (1 / value) or photos will drift off-neutral. */
+#tube img {
+  filter: contrast(0.9434) saturate(0.8224);
 }
 
 #crt {
