@@ -104,17 +104,17 @@ export function MusicSection() {
   return (
     <>
       <PageHead icon={section.icon} title={section.title} blurb={section.blurb} />
-      <p className="ad-instant">Changes on this screen happen right away — there’s nothing to save.</p>
+      <p className="sh-admin-instant">Changes on this screen happen right away — there’s nothing to save.</p>
 
       {store.songs.length === 0 ? (
-        <div className="ad-empty-hero">
-          <span className="ad-empty-glyph" aria-hidden>♫</span>
+        <div className="sh-admin-empty-hero">
+          <span className="sh-admin-empty-glyph" aria-hidden>♫</span>
           <h2>Your player is empty</h2>
           <p>
             Slice FM shows up on your desktop but has no songs in it yet, so it stays quiet.
             Add a few and they’ll play right on your site.
           </p>
-          <p className="ad-empty-note">
+          <p className="sh-admin-empty-note">
             You need the actual music file (an MP3 or M4A) saved on your phone or computer —
             a Spotify or Apple Music link won’t work here, since those apps don’t let songs
             play outside them. Files you already own, beats you’ve been sent, or anything
@@ -124,48 +124,48 @@ export function MusicSection() {
         </div>
       ) : (
         <>
-          <div className="ad-listhead">
+          <div className="sh-admin-listhead">
             <h2>{store.songs.length} song{store.songs.length === 1 ? '' : 's'}</h2>
-            <span className="ad-hint">{SONG_CAP - store.songs.length} slot{SONG_CAP - store.songs.length === 1 ? '' : 's'} left</span>
+            <span className="sh-admin-hint">{SONG_CAP - store.songs.length} slot{SONG_CAP - store.songs.length === 1 ? '' : 's'} left</span>
           </div>
-          <ul className="ad-list">
+          <ul className="sh-admin-list">
             {store.songs.map((s, i) => (
-              <li key={s.id} className="ad-row">
-                <div className="ad-reorder">
-                  <button type="button" className="ad-icon-btn" disabled={i === 0} onClick={() => void move(i, -1)} aria-label="Move up">▲</button>
-                  <span className="ad-rownum">{i + 1}</span>
-                  <button type="button" className="ad-icon-btn" disabled={i === store.songs.length - 1} onClick={() => void move(i, 1)} aria-label="Move down">▼</button>
+              <li key={s.id} className="sh-admin-row">
+                <div className="sh-admin-reorder">
+                  <button type="button" className="sh-admin-icon-btn" disabled={i === 0} onClick={() => void move(i, -1)} aria-label="Move up">▲</button>
+                  <span className="sh-admin-rownum">{i + 1}</span>
+                  <button type="button" className="sh-admin-icon-btn" disabled={i === store.songs.length - 1} onClick={() => void move(i, 1)} aria-label="Move down">▼</button>
                 </div>
-                <div className="ad-row-main">
+                <div className="sh-admin-row-main">
                   <input
-                    className="ad-input ad-input-sm"
+                    className="sh-admin-input sh-admin-input-sm"
                     value={s.title}
                     onChange={(e) => rename(s.id, { title: e.target.value })}
                     placeholder="Song name"
                     aria-label="Song name"
                   />
                   <input
-                    className="ad-input ad-input-sm ad-input-dim"
+                    className="sh-admin-input sh-admin-input-sm sh-admin-input-dim"
                     value={s.artist}
                     onChange={(e) => rename(s.id, { artist: e.target.value })}
                     placeholder="Artist"
                     aria-label="Artist"
                   />
-                  <audio controls preload="none" src={resolveSrc(s.r2_key)} className="ad-audio" />
+                  <audio controls preload="none" src={resolveSrc(s.r2_key)} className="sh-admin-audio" />
                 </div>
-                <div className="ad-row-side">
-                  <span className="ad-dur">{s.duration_s ? fmtTime(s.duration_s) : (s.duration || '--:--')}</span>
-                  <button type="button" className="ad-btn ad-btn-danger ad-btn-sm" onClick={() => setPending(s)}>Delete</button>
+                <div className="sh-admin-row-side">
+                  <span className="sh-admin-dur">{s.duration_s ? fmtTime(s.duration_s) : (s.duration || '--:--')}</span>
+                  <button type="button" className="sh-admin-btn sh-admin-btn-danger sh-admin-btn-sm" onClick={() => setPending(s)}>Delete</button>
                 </div>
               </li>
             ))}
           </ul>
           {!full && <UploadButton pick={pick} label="+ Add another song" busyLabel="Uploading…" />}
-          {full && <p className="ad-hint">You’ve hit the {SONG_CAP}-song limit. Delete one to add another.</p>}
+          {full && <p className="sh-admin-hint">You’ve hit the {SONG_CAP}-song limit. Delete one to add another.</p>}
         </>
       )}
 
-      <p className="ad-foot-note">
+      <p className="sh-admin-foot-note">
         MP3, M4A, WAV or OGG — up to 12 MB each ({SONG_CAP} songs max). Only add music you own
         or that’s royalty-free; it plays publicly on your site.
       </p>
@@ -179,7 +179,7 @@ export function MusicSection() {
           onCancel={() => setPending(null)}
         />
       )}
-      <div className="ad-bottompad" />
+      <div className="sh-admin-bottompad" />
     </>
   );
 }
@@ -260,56 +260,56 @@ export function PhotosSection() {
   return (
     <>
       <PageHead icon={section.icon} title={section.title} blurb={section.blurb} />
-      <p className="ad-instant">Changes on this screen happen right away — there’s nothing to save.</p>
+      <p className="sh-admin-instant">Changes on this screen happen right away — there’s nothing to save.</p>
 
       {replacePick.input}
 
-      <div className="ad-listhead">
+      <div className="sh-admin-listhead">
         <h2>{store.fits.length} photo{store.fits.length === 1 ? '' : 's'}</h2>
-        <span className="ad-hint">The first one shows first in your gallery</span>
+        <span className="sh-admin-hint">The first one shows first in your gallery</span>
       </div>
 
       {store.fits.length === 0 ? (
-        <div className="ad-empty-hero">
-          <span className="ad-empty-glyph" aria-hidden>❖</span>
+        <div className="sh-admin-empty-hero">
+          <span className="sh-admin-empty-glyph" aria-hidden>❖</span>
           <h2>No photos yet</h2>
           <p>Add cuts, fits, shop shots — anything you want in the gallery.</p>
           <UploadButton pick={addPick} label="Add your first photo" busyLabel="Uploading…" />
         </div>
       ) : (
-        <div className="ad-photogrid">
+        <div className="sh-admin-photogrid">
           {store.fits.map((f, i) => (
-            <div key={f.id} className="ad-photocell">
+            <div key={f.id} className="sh-admin-photocell">
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={resolveSrc(f.r2_key)} alt={f.name} className="ad-photoimg" loading="lazy" />
+              <img src={resolveSrc(f.r2_key)} alt={f.name} className="sh-admin-photoimg" loading="lazy" />
               <input
-                className="ad-input ad-input-sm"
+                className="sh-admin-input sh-admin-input-sm"
                 value={f.name}
                 onChange={(e) => rename(f.id, e.target.value)}
                 aria-label="Photo name"
               />
-              <div className="ad-photobtns">
-                <button type="button" className="ad-icon-btn" disabled={i === 0} onClick={() => void move(i, -1)} aria-label="Move earlier">▲</button>
-                <button type="button" className="ad-icon-btn" disabled={i === store.fits.length - 1} onClick={() => void move(i, 1)} aria-label="Move later">▼</button>
+              <div className="sh-admin-photobtns">
+                <button type="button" className="sh-admin-icon-btn" disabled={i === 0} onClick={() => void move(i, -1)} aria-label="Move earlier">▲</button>
+                <button type="button" className="sh-admin-icon-btn" disabled={i === store.fits.length - 1} onClick={() => void move(i, 1)} aria-label="Move later">▼</button>
                 <button
                   type="button"
-                  className="ad-icon-btn"
+                  className="sh-admin-icon-btn"
                   onClick={() => { setReplacing(f.id); replacePick.open(); }}
                   aria-label="Replace photo"
                   title="Replace this photo"
                 >⟳</button>
-                <button type="button" className="ad-btn ad-btn-danger ad-btn-sm" onClick={() => setPending(f)}>Delete</button>
+                <button type="button" className="sh-admin-btn sh-admin-btn-danger sh-admin-btn-sm" onClick={() => setPending(f)}>Delete</button>
               </div>
             </div>
           ))}
         </div>
       )}
 
-      {replacePick.error && <p className="ad-fielderr">{replacePick.error}</p>}
+      {replacePick.error && <p className="sh-admin-fielderr">{replacePick.error}</p>}
       {store.fits.length > 0 && !full && <UploadButton pick={addPick} label="+ Add photo" busyLabel="Uploading…" />}
-      {full && <p className="ad-hint">You’ve hit the {PHOTO_CAP}-photo limit. Delete one to add another.</p>}
+      {full && <p className="sh-admin-hint">You’ve hit the {PHOTO_CAP}-photo limit. Delete one to add another.</p>}
 
-      <p className="ad-foot-note">
+      <p className="sh-admin-foot-note">
         Photos from your phone are fine — they get shrunk automatically before upload. Up to {PHOTO_CAP} photos.
       </p>
 
@@ -322,7 +322,7 @@ export function PhotosSection() {
           onCancel={() => setPending(null)}
         />
       )}
-      <div className="ad-bottompad" />
+      <div className="sh-admin-bottompad" />
     </>
   );
 }
@@ -333,10 +333,10 @@ function UploadButton({
   pick, label, busyLabel,
 }: { pick: ReturnType<typeof useFilePick>; label: string; busyLabel: string }) {
   return (
-    <div className="ad-uploadwrap">
+    <div className="sh-admin-uploadwrap">
       <button
         type="button"
-        className={`ad-uploadbtn${pick.drag ? ' drag' : ''}`}
+        className={`sh-admin-uploadbtn${pick.drag ? ' drag' : ''}`}
         onClick={pick.open}
         disabled={pick.busy}
         {...pick.dragProps}
@@ -344,8 +344,8 @@ function UploadButton({
         {pick.input}
         {pick.busy ? busyLabel : label}
       </button>
-      <span className="ad-hint ad-uploadhint">or drag a file here</span>
-      {pick.error && <p className="ad-fielderr">{pick.error}</p>}
+      <span className="sh-admin-hint sh-admin-uploadhint">or drag a file here</span>
+      {pick.error && <p className="sh-admin-fielderr">{pick.error}</p>}
     </div>
   );
 }

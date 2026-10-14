@@ -15,22 +15,22 @@ export default function ClipsSection() {
   const { kind, embedSrc } = parseEmbed(url);
 
   const preview = (
-    <section className="ad-group">
-      <div className="ad-group-head">
+    <section className="sh-admin-group">
+      <div className="sh-admin-group-head">
         <h2>What’s on your site now</h2>
         <p>This is exactly what visitors see in the Tracy Clips window.</p>
       </div>
-      <div className="ad-card">
+      <div className="sh-admin-card">
         {!url.trim() ? (
-          <div className="ad-empty-inline">
+          <div className="sh-admin-empty-inline">
             No video yet — paste a link below and save, and it’ll play right here.
           </div>
         ) : kind === 'video' && embedSrc ? (
-          <video src={embedSrc} controls className="ad-clip" />
+          <video src={embedSrc} controls className="sh-admin-clip" />
         ) : embedSrc ? (
-          <iframe src={embedSrc} className="ad-clip" allow="autoplay; encrypted-media" title="Your clip" />
+          <iframe src={embedSrc} className="sh-admin-clip" allow="autoplay; encrypted-media" title="Your clip" />
         ) : (
-          <div className="ad-fielderr">
+          <div className="sh-admin-fielderr">
             That link isn’t one we recognise. It needs to be a YouTube, Vimeo or Google Drive link —
             check you copied the whole thing.
           </div>

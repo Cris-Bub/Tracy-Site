@@ -130,7 +130,7 @@ export function AdminProvider({ children }: { children: ReactNode }) {
     if (entries.length === 0) return;
     const results = await Promise.allSettled(
       entries.map(([key, value]) =>
-        fetch('/api/content', {
+        fetch('/api/admin/content', {
           method: 'PUT',
           headers: { 'content-type': 'application/json' },
           body: JSON.stringify({ key, value }),
@@ -163,7 +163,7 @@ export function AdminProvider({ children }: { children: ReactNode }) {
     setContent((c) => ({ ...c, [key]: value }));
     queueSave(
       () =>
-        fetch('/api/content', {
+        fetch('/api/admin/content', {
           method: 'PUT',
           headers: { 'content-type': 'application/json' },
           body: JSON.stringify({ key, value }),

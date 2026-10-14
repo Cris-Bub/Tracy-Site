@@ -63,7 +63,7 @@ export default function SectionForm({
       ))}
       {after}
       {/* Spacer so the fixed SaveBar can never cover the last field. */}
-      <div className="ad-bottompad" />
+      <div className="sh-admin-bottompad" />
       <SaveBar
         dirty={dirtyKeys.length > 0}
         saving={saving}
@@ -97,7 +97,7 @@ export function FieldRow({
       ) : field.kind === 'textarea' ? (
         <textarea
           id={id}
-          className="ad-input ad-textarea ad-textarea-sm"
+          className="sh-admin-input sh-admin-textarea sh-admin-textarea-sm"
           value={value}
           placeholder={field.placeholder}
           onChange={(e) => onChange(e.target.value)}
@@ -105,7 +105,7 @@ export function FieldRow({
       ) : (
         <input
           id={id}
-          className={`ad-input${unset ? ' warn' : ''}`}
+          className={`sh-admin-input${unset ? ' warn' : ''}`}
           type={field.kind === 'url' ? 'url' : 'text'}
           inputMode={field.kind === 'url' ? 'url' : undefined}
           autoCapitalize={field.kind === 'url' ? 'none' : undefined}
@@ -117,7 +117,7 @@ export function FieldRow({
         />
       )}
       {field.kind === 'url' && value.trim() !== '' && (
-        <a className="ad-testlink" href={value} target="_blank" rel="noreferrer noopener">
+        <a className="sh-admin-testlink" href={value} target="_blank" rel="noreferrer noopener">
           Open this link to check it ↗
         </a>
       )}

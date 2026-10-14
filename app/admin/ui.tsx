@@ -147,8 +147,8 @@ function guessType(name: string): string {
 
 export function PageHead({ icon, title, blurb }: { icon: string; title: string; blurb: string }) {
   return (
-    <header className="ad-pagehead">
-      <h1><span className="ad-pagehead-icon" aria-hidden>{icon}</span>{title}</h1>
+    <header className="sh-admin-pagehead">
+      <h1><span className="sh-admin-pagehead-icon" aria-hidden>{icon}</span>{title}</h1>
       <p>{blurb}</p>
     </header>
   );
@@ -156,12 +156,12 @@ export function PageHead({ icon, title, blurb }: { icon: string; title: string; 
 
 export function Group({ title, blurb, children }: { title: string; blurb?: string; children: ReactNode }) {
   return (
-    <section className="ad-group">
-      <div className="ad-group-head">
+    <section className="sh-admin-group">
+      <div className="sh-admin-group-head">
         <h2>{title}</h2>
         {blurb && <p>{blurb}</p>}
       </div>
-      <div className="ad-card">{children}</div>
+      <div className="sh-admin-card">{children}</div>
     </section>
   );
 }
@@ -170,12 +170,12 @@ export function FieldShell({
   label, help, error, warn, children, htmlFor,
 }: { label: string; help?: string; error?: string | null; warn?: string | null; children: ReactNode; htmlFor?: string }) {
   return (
-    <div className="ad-field">
-      <label className="ad-label" htmlFor={htmlFor}>{label}</label>
-      {help && <p className="ad-help">{help}</p>}
+    <div className="sh-admin-field">
+      <label className="sh-admin-label" htmlFor={htmlFor}>{label}</label>
+      {help && <p className="sh-admin-help">{help}</p>}
       {children}
-      {warn && <p className="ad-warn">{warn}</p>}
-      {error && <p className="ad-fielderr">{error}</p>}
+      {warn && <p className="sh-admin-warn">{warn}</p>}
+      {error && <p className="sh-admin-fielderr">{error}</p>}
     </div>
   );
 }
@@ -195,13 +195,13 @@ export function ConfirmDialog({
   }, [onCancel]);
 
   return (
-    <div className="ad-scrim" onClick={onCancel}>
-      <div className="ad-dlg" role="dialog" aria-modal="true" onClick={(e) => e.stopPropagation()}>
+    <div className="sh-admin-scrim" onClick={onCancel}>
+      <div className="sh-admin-dlg" role="dialog" aria-modal="true" onClick={(e) => e.stopPropagation()}>
         <h3>{title}</h3>
-        <div className="ad-dlg-body">{body}</div>
-        <div className="ad-dlg-btns">
-          <button type="button" className="ad-btn ad-btn-quiet" onClick={onCancel}>Cancel</button>
-          <button type="button" className="ad-btn ad-btn-danger" disabled={busy} onClick={onConfirm}>
+        <div className="sh-admin-dlg-body">{body}</div>
+        <div className="sh-admin-dlg-btns">
+          <button type="button" className="sh-admin-btn sh-admin-btn-quiet" onClick={onCancel}>Cancel</button>
+          <button type="button" className="sh-admin-btn sh-admin-btn-danger" disabled={busy} onClick={onConfirm}>
             {busy ? 'Working…' : confirmLabel}
           </button>
         </div>
@@ -222,14 +222,14 @@ export function SaveBar({
   }, [dirty]);
 
   return (
-    <div className={`ad-savebar${dirty ? ' show' : ''}`} aria-hidden={!dirty}>
-      <span className="ad-savebar-msg">
-        <span className="ad-dot" />
+    <div className={`sh-admin-savebar${dirty ? ' show' : ''}`} aria-hidden={!dirty}>
+      <span className="sh-admin-savebar-msg">
+        <span className="sh-admin-dot" />
         {count} unsaved change{count === 1 ? '' : 's'}
       </span>
-      <div className="ad-savebar-btns">
-        <button type="button" className="ad-btn ad-btn-quiet" onClick={onDiscard} disabled={saving}>Undo</button>
-        <button type="button" className="ad-btn ad-btn-solid" onClick={onSave} disabled={saving}>
+      <div className="sh-admin-savebar-btns">
+        <button type="button" className="sh-admin-btn sh-admin-btn-quiet" onClick={onDiscard} disabled={saving}>Undo</button>
+        <button type="button" className="sh-admin-btn sh-admin-btn-solid" onClick={onSave} disabled={saving}>
           {saving ? 'Saving…' : 'Save changes'}
         </button>
       </div>
@@ -265,13 +265,13 @@ export function RichText({
   };
 
   return (
-    <div className="ad-rich">
-      <div className="ad-rich-bar">
+    <div className="sh-admin-rich">
+      <div className="sh-admin-rich-bar">
         <button type="button" onClick={() => apply('<b>', '</b>')} title="Bold"><b>B</b></button>
         <button type="button" onClick={() => apply('<i>', '</i>')} title="Italic"><i>I</i></button>
         <button type="button" onClick={() => apply('<br/>', '')} title="New line">↵ line</button>
         <button type="button" onClick={() => apply('<span class="rainbow">', '</span>')} title="Rainbow text">🌈</button>
-        <span className="ad-rich-spacer" />
+        <span className="sh-admin-rich-spacer" />
         <button
           type="button"
           className={showSource ? 'on' : ''}
@@ -284,20 +284,20 @@ export function RichText({
       <textarea
         id={id}
         ref={ref}
-        className="ad-input ad-textarea"
+        className="sh-admin-input sh-admin-textarea"
         value={value}
         placeholder={placeholder}
         onChange={(e) => onChange(e.target.value)}
         spellCheck
       />
-      <div className="ad-rich-prev">
-        <span className="ad-rich-prev-tag">how it looks</span>
+      <div className="sh-admin-rich-prev">
+        <span className="sh-admin-rich-prev-tag">how it looks</span>
         {/* Admin-authored copy, same trust boundary as the live site: the Y2K
             formatting IS the content, so it renders as written. */}
-        <div className="ad-rich-prev-body" dangerouslySetInnerHTML={{ __html: value || '<span style="opacity:.4">nothing here yet</span>' }} />
+        <div className="sh-admin-rich-prev-body" dangerouslySetInnerHTML={{ __html: value || '<span style="opacity:.4">nothing here yet</span>' }} />
       </div>
       {showSource && (
-        <p className="ad-help ad-rich-hint">
+        <p className="sh-admin-help sh-admin-rich-hint">
           Tags let you style text: <code>&lt;b&gt;bold&lt;/b&gt;</code>, <code>&lt;i&gt;italic&lt;/i&gt;</code>, and{' '}
           <code>&lt;br/&gt;</code> to start a new line. The buttons above add them for you.
         </p>
@@ -323,9 +323,9 @@ export function ImagePicker({
   });
 
   return (
-    <div className="ad-imgfield">
+    <div className="sh-admin-imgfield">
       <div
-        className={`ad-imgdrop${pick.drag ? ' drag' : ''}${pick.busy ? ' busy' : ''}`}
+        className={`sh-admin-imgdrop${pick.drag ? ' drag' : ''}${pick.busy ? ' busy' : ''}`}
         onClick={pick.open}
         role="button"
         tabIndex={0}
@@ -335,18 +335,18 @@ export function ImagePicker({
         {pick.input}
         {src
           // eslint-disable-next-line @next/next/no-img-element
-          ? <img src={src} alt={alt} className="ad-imgprev" />
-          : <div className="ad-imgprev ad-imgprev-empty">no photo yet</div>}
-        <div className="ad-imgdrop-over">
+          ? <img src={src} alt={alt} className="sh-admin-imgprev" />
+          : <div className="sh-admin-imgprev sh-admin-imgprev-empty">no photo yet</div>}
+        <div className="sh-admin-imgdrop-over">
           <span>{pick.busy ? 'Uploading…' : src ? 'Tap to change' : 'Tap to add a photo'}</span>
         </div>
       </div>
-      <div className="ad-imgmeta">
-        <button type="button" className="ad-btn ad-btn-quiet" disabled={pick.busy} onClick={pick.open}>
+      <div className="sh-admin-imgmeta">
+        <button type="button" className="sh-admin-btn sh-admin-btn-quiet" disabled={pick.busy} onClick={pick.open}>
           {pick.busy ? 'Uploading…' : src ? 'Change photo' : 'Add photo'}
         </button>
-        <span className="ad-hint">Any photo from your phone works — it gets shrunk to fit automatically.</span>
-        {pick.error && <span className="ad-fielderr">{pick.error}</span>}
+        <span className="sh-admin-hint">Any photo from your phone works — it gets shrunk to fit automatically.</span>
+        {pick.error && <span className="sh-admin-fielderr">{pick.error}</span>}
       </div>
     </div>
   );

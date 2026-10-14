@@ -32,32 +32,37 @@ export default function BoardSection() {
 
   const doDelete = async () => {
     if (!pending) return;
-    await fetch(`/api/board/${pending.id}`, { method: 'DELETE' });
-    setPending(null);
-    await store.reloadBoard();
-    store.toast('Message taken down');
+    try {
+      const response = await fetch(`/api/admin/board/${pending.id}`, { method: 'DELETE' });
+      if (!response.ok || response.redirected) throw new Error('Delete failed');
+      setPending(null);
+      await store.reloadBoard();
+      store.toast('Message taken down');
+    } catch {
+      store.toast('That didn’t save — check your connection or sign in again', 'bad');
+    }
   };
 
   const list = (
-    <section className="ad-group">
-      <div className="ad-group-head">
+    <section className="sh-admin-group">
+      <div className="sh-admin-group-head">
         <h2>Messages from visitors</h2>
         <p>Everything people have posted on your board. Deleting takes it off the site right away.</p>
       </div>
       {store.messages.length === 0 ? (
-        <div className="ad-card ad-empty-inline">
+        <div className="sh-admin-card sh-admin-empty-inline">
           Nobody’s posted yet. Once they do, their messages show up here for you to read or take down.
         </div>
       ) : (
-        <ul className="ad-msglist">
+        <ul className="sh-admin-msglist">
           {store.messages.map((m) => (
-            <li key={m.id} className="ad-msg">
-              <div className="ad-msg-body">
-                <span className="ad-msg-nick">{m.nick}</span>
-                <span className="ad-msg-time">{timeAgo(m.created_at)}</span>
+            <li key={m.id} className="sh-admin-msg">
+              <div className="sh-admin-msg-body">
+                <span className="sh-admin-msg-nick">{m.nick}</span>
+                <span className="sh-admin-msg-time">{timeAgo(m.created_at)}</span>
                 <p>{m.body}</p>
               </div>
-              <button type="button" className="ad-btn ad-btn-danger ad-btn-sm" onClick={() => setPending(m)}>Delete</button>
+              <button type="button" className="sh-admin-btn sh-admin-btn-danger sh-admin-btn-sm" onClick={() => setPending(m)}>Delete</button>
             </li>
           ))}
         </ul>
@@ -67,7 +72,7 @@ export default function BoardSection() {
 
   return (
     <>
-      <SectionForm section={section} before={<><p className="ad-instant">Deleting a message happens right away. The two boxes below need saving.</p>{list}</>} />
+      <SectionForm section={section} before={<><p className="sh-admin-instant">Deleting a message happens right away. The two boxes below need saving.</p>{list}</>} />
       {pending && (
         <ConfirmDialog
           title="Take this message down?"

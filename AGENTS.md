@@ -15,10 +15,10 @@ approval.
 **Status: functionally done and deployed.** The board, visitor counter, and music
 player are real (not faked), and Tracy has a working `/admin` where he edits all
 site text/links, uploads/manages photos and songs, sets the video via an embed
-link, and moderates the board — all live on `slice-hause.cri3tianv.workers.dev`.
-What's left is almost entirely (Cris): the custom domain finishing DNS propagation,
-then swapping the admin's interim password for Cloudflare Access. See the
-checklist near the bottom for the exact remaining boxes.
+link, and moderates the board — all live on **https://slicemethod.com** (bought through Cloudflare, connected 2026-10-09).
+As of 2026-10-13 the admin uses **Cloudflare Access email-code sign-in**, with
+server-side JWT verification on the admin page and every admin API handler.
+The old workers.dev and preview URLs are disabled. See the checklist near the bottom.
 
 This file is the source of truth for the build. **Check boxes as we go.** `[x]` = done,
 `[ ]` = todo, `(Cris)` = needs the human (account/secrets/domain), not an agent.
@@ -45,7 +45,7 @@ which the D1 driver + R2 binding require. Confirmed: OpenNext 1.19.11 supports N
 1. **NEVER use `middleware.ts` / `proxy.ts` for auth.** Next 16 renamed middleware→proxy,
    and `proxy.ts` is **Node-runtime only**, which **OpenNext/Cloudflare does not support** →
    build/deploy breaks (workerd lacks `async_hooks`; all API routes 500). Do admin auth in a
-   **per-route helper** `lib/requireAdmin.ts` (verify the `Cf-Access-Jwt-Assertion` JWT with
+   **per-route helper** `lib/auth.ts` (verify the `Cf-Access-Jwt-Assertion` JWT with
    `jose` against the team JWKS + `aud`). There is no middleware/proxy file today — keep it that way.
 2. **Visitor counter must be ONE atomic SQL statement** — never read-then-write (lost-update
    race): `INSERT INTO visitor_counter (id, value) VALUES (1, 1) ON CONFLICT(id) DO UPDATE SET value = value + 1 RETURNING value;`
@@ -66,9 +66,11 @@ which the D1 driver + R2 binding require. Confirmed: OpenNext 1.19.11 supports N
    `await getCloudflareContext({ async: true })` is required in static/prerender contexts
    (e.g. the ContentProvider during build). Sync form throws outside a request → build fails.
    Keep `/api/board` and `/api/visits` `export const dynamic = 'force-dynamic'`.
-6. **Cloudflare Access needs a real custom domain** to gate `/admin` — you can't reliably
-   protect a raw `*.workers.dev`. Stand up the domain + Access app and confirm an
-   unauthenticated `/admin` is blocked **before** building the admin UI (don't ship an open panel).
+6. **Access protects `slicemethod.com/admin*` and `slicemethod.com/api/admin*`.**
+   Keep `workers_dev: false` and `preview_urls: false` in Wrangler so alternate
+   hostnames cannot bypass that gate. Keep all admin writes under `/api/admin/`.
+   Current Cloudflare also supports Access on workers.dev; this deployment deliberately
+   uses only the custom domain. Never remove Access without a replacement auth boundary.
 7. **Build/deploy on Node 22 LTS**, not this machine's Node 25 (OpenNext build is unverified on
    25). `next dev` on 25 is fine. R2 S3 keys live as `wrangler secret`, never in `wrangler.jsonc`.
 8. Caching model: project is on the **previous model** (no `cacheComponents` in next.config),
@@ -129,50 +131,59 @@ pass a `Headers` object into `bucket.get()`, it doesn't survive the dev-mode bin
 proxy — this bit us once, see git history) so audio scrubbing/seeking works via 206
 partial responses.
 
-**Admin auth** — `lib/auth.ts`: `checkPassword()` compares against the `ADMIN_PASSWORD`
-secret; `createSession()`/`requireAdmin(request)` sign/verify an HMAC cookie (`sh_admin`,
-`HttpOnly; Secure; SameSite=Strict`, 7-day TTL). Every write route starts with
-`if (!(await requireAdmin(request))) return Response.json({error:'unauthorized'},{status:401})`.
-This is the **interim** scheme — swap to Cloudflare Access (JWT verify) once the custom
-domain is live (see landmine #6 and the checklist).
+**Admin auth (Cloudflare Access, migrated 2026-10-13)** — self-hosted app
+**Slice Haus admin**, ID `7b07411b-0aaa-4e5e-ae52-799a8b39161a`, protects
+`slicemethod.com/admin` (canonical return URL), `slicemethod.com/admin*` and
+`slicemethod.com/api/admin*`. The explicit canonical destination keeps Access logout
+from returning a user to the literal wildcard `/admin*`. Policy **Tracy and Cris**
+(`20d8dbbf-582c-41f7-bc7c-3add78bace00`) allows only `Traymays20@gmail.com` and
+`cri3tianv@gmail.com`. One-time email PIN, 24-hour application sessions, HTTP-only
+and binding cookies enabled. Access app launcher visibility is off (direct admin URL).
 
-Security hardening (from the 2026-07-01 audit — all defense-in-depth, no live exploit was
-found): (a) the cookie HMAC is keyed by a dedicated **`SESSION_SECRET`** secret, falling
-back to `ADMIN_PASSWORD` only if that secret isn't set yet — so a leaked cookie can't be
-used to offline-crack the master password. **Cris must `wrangler secret put SESSION_SECRET`**
-(≥32 random bytes) to activate it; until then it transparently uses `ADMIN_PASSWORD` (current
-behavior). (b) `verifySession` **fails closed** if the signing key is empty (an unset secret
-no longer makes cookies forgeable). (c) `requireAdmin` + the login route reject **cross-site**
-state-changing requests via `isCrossSiteWrite()` (Origin / `Sec-Fetch-Site`) — explicit CSRF
-defense on top of `SameSite=Strict`. (d) `/api/admin/login` and `/api/visits` are rate-limited
-per hashed IP via `lib/rateLimit.ts` (8 login fails/min → 429; 3 visit bumps/hr). That helper
-**lazily `CREATE TABLE IF NOT EXISTS rate_hits`** and fails open on any DB error, so it needs
-no migration run and can never lock out a legit user. Global response headers
-(`X-Frame-Options: DENY`, `frame-ancestors 'none'`, `nosniff`, `Referrer-Policy`) come from
-`next.config.ts` `headers()`. SVG upload is refused (`image/svg+xml` dropped from
-`upload/[kind]`) to kill the stored-XSS-document vector. **Deliberately deferred** (low risk
-under the single-trusted-admin model, revisit at the Cloudflare Access swap): server-side
-session revocation, and HTML-sanitizing the admin-authored `dangerouslySetInnerHTML` rich-text
-fields (`ticker.text`/`about.bio`/etc.) — those are admin-only writes and the intended Y2K HTML
-formatting would be at risk from an aggressive sanitizer.
+`lib/auth.ts` reads the typed Worker config and calls `lib/access.ts`, which uses
+`jose` to verify the `Cf-Access-Jwt-Assertion` signature against the team's public
+JWKS, exact issuer, this app's audience, expiry and required identity claims.
+`ACCESS_TEAM_DOMAIN` and `ACCESS_AUD` are public identifiers stored in Wrangler.
+Missing configuration/token or invalid tokens fail closed. The server-rendered
+admin page verifies the token before rendering; every admin API handler separately
+calls `requireAdmin(request)`. No middleware/proxy and no password/cookie fallback.
+
+All admin writes are now under `/api/admin/`: text saves moved from `PUT /api/content`
+to `PUT /api/admin/content`, and moderation from `DELETE /api/board/[id]` to
+`DELETE /api/admin/board/[id]`. Public content reads and board posting stay public.
+The old public write paths return 405/404. Password login/logout routes are removed;
+**Log out** navigates to `/cdn-cgi/access/logout` to end the Access session.
+
+`isCrossSiteWrite` rejects cross-site mutations using **both** Origin and
+Sec-Fetch-Site, comparing the entire origin (scheme, host, port). Visitor throttling
+in `lib/rateLimit.ts` stays in place. Global framing/nosniff/referrer headers and
+SVG upload refusal are unchanged. Admin-authored rich HTML remains intentionally
+trusted; an HTML sanitizer is still deferred under this two-trusted-admin model.
+
+**Checks:** `npm run test:auth` covers valid signatures, expired/premature tokens,
+wrong issuer/audience/key, missing identity/configuration and CSRF. Test in real
+workerd before deploy; live probes must confirm Access redirects for admin paths,
+404s on workers.dev, public feeds still open and existing content preserved.
 
 **API route map** (`app/api/`):
 | Route | Method(s) | Auth | Purpose |
 |---|---|---|---|
-| `/api/content` | GET, PUT | write only | read all content keys / update one |
+| `/api/content` | GET | no | read all content keys |
+| `/api/admin/content` | PUT | yes | update one content key |
 | `/api/desktop` | GET | no | Tracy's folders + files as a two-level tree |
 | `/api/admin/desktop`, `/[id]`, `/reorder` | POST/PUT/DELETE | yes | desktop item CRUD + per-level reorder |
-| `/api/board`, `/api/board/[id]` | GET, POST, DELETE | write only | public board feed+post, admin delete |
+| `/api/board` | GET, POST | no | public board feed and posting |
+| `/api/admin/board/[id]` | DELETE | yes | board moderation |
 | `/api/visits` | GET, POST | no | read count / atomic increment |
 | `/api/songs`, `/api/fits` | GET | no | public feeds (active rows only) |
 | `/api/media/[...key]` | GET | no | stream an R2 object, Range-aware |
 | `/api/admin/upload/[kind]` | POST | yes | buffered upload → R2 + `media` row |
 | `/api/admin/songs`, `/[id]`, `/reorder` | POST/PUT/DELETE | yes | song CRUD + drag-order persistence |
 | `/api/admin/fits`, `/[id]`, `/reorder` | POST/PUT/DELETE | yes | fit CRUD + reorder (also handles photo replace) |
-| `/api/admin/login`, `/logout`, `/me` | POST, GET | mixed | session management |
+| `/api/admin/me` | GET | yes | authenticated session probe |
 
 **Admin UI** (`app/admin/`, rebuilt 2026-08-02 — see "Admin rebuild" below for the why).
-Files: `page.tsx` (session check + sign-in card only) → `store.tsx` (`AdminProvider`:
+Files: `page.tsx` (server-side Access check) → `AdminClient.tsx` → `store.tsx` (`AdminProvider`:
 one load of content/songs/fits/board/desktop, save actions, toasts, debounced writes) →
 `Panel.tsx` (shell + nav + hash routing) → `SectionForm.tsx` (generic schema-driven
 form) → `sections/{Home,Media,Board,Clips,Files}.tsx` (bespoke screens) → `ui.tsx`
@@ -203,7 +214,7 @@ Conventions worth keeping:
   `min-width: 900px`. Inputs are 16px so iOS doesn't zoom on focus. The old panel had
   zero media queries and a fixed 208px rail, which left ~90px of content on a phone —
   and a barber edits his site standing in the shop, not at a desk.
-- `.ad-root` re-asserts `cursor`/`box-sizing`/font over `globals.css`, which is the Y2K
+- `.sh-admin-root` re-asserts `cursor`/`box-sizing`/font over `globals.css`, which is the Y2K
   desktop stylesheet and still loads on this route.
 
 **Public component ↔ content-key wiring** (who reads what): `Ticker` → `ticker.text` ·
@@ -444,27 +455,36 @@ No Storage-usage tab exists yet (optional, not built — see checklist).
 - [x] **Deployed LIVE 2026-08-02** (version `7c46d44f`). Verified against production: `/api/desktop` 200, all four `/api/admin/desktop*` writes 401 unauthenticated, existing feeds (content/songs/fits/visits) still 200, security headers intact, `.bpage` scrolls (392 visible / 747 content), sticky + all three decals back on-screen. Note: a newly deployed route can 404 for ~a minute while it propagates — retry before assuming the build dropped it.
 
 **later — on custom domain:**
-- [ ] (Cris) Cloudflare Access app on `slicehaus.net/admin`; swap password login → Access JWT (jose verify `Cf-Access-Jwt-Assertion`)
+- [x] Cloudflare Access on `slicemethod.com/admin*` + `/api/admin*`; password replaced with Access JWT verification (2026-10-13).
 
 ### Phase 4 — Ship
-- [x] **DEPLOYED LIVE** → `https://slice-hause.cri3tianv.workers.dev` (Workers, subdomain `cri3tianv`); build runs on Node 22 via nvm; full v1+v2 feature set verified against remote D1/R2 ✅
+- [x] **DEPLOYED LIVE** → `https://slicemethod.com` (Workers); build runs on Node 22 via nvm; D1/R2 verified. The original `slice-hause.cri3tianv.workers.dev` deployment is now disabled in favor of the custom domain ✅
 - [x] seed content/songs/fits `--remote` (done — no separate R2 secrets needed: uploads proxy through the Worker via the `env.BUCKET` binding, not presigned S3 URLs, so `R2_ACCESS_KEY_ID`/`R2_SECRET_ACCESS_KEY` were never required)
-- [ ] (Cris) custom domain live; verify Access blocks `/admin`; confirm site reads live D1/R2
-- [ ] Replace placeholder Booksy/IG URLs + add Tracy's real songs/photos/clip. **Still outstanding as of 2026-08-02** — `booksy_url` is literally `https://booksy.com` and `insta_url` points at Cris's account, both live. The rebuilt admin surfaces these on the Start Here screen with inline fix-it inputs, so this is Tracy's to finish.
+- [x] `slicemethod.com` live on Cloudflare; Access blocks unauthenticated admin requests; public D1/R2 feeds verified (2026-10-13).
+- [x] Replace placeholder Booksy URL — `booksy_url` set to `http://slicehaus.booksy.com/k/` in local and remote D1 (2026-10-09); confirmed through the live `/api/content` feed.
+- [x] Add “Alter Ego (KAYTRANADA Remix / End Part Loop)” — Doechii & JT ([supplied video](https://www.youtube.com/watch?v=floAJubfdP8)) as Slice FM's first track (2026-10-09). MP3 saved to Cris's Desktop and uploaded to local + remote R2, with song/media records in both D1 databases; 8:34, 192 kbps, 12,339,692 bytes (under the 12 MB cap). Live feed has 13 songs; the previous 12 retain their order. Audio verified against the Desktop file, including HTTP 206 seeking.
+- [ ] Replace placeholder IG URL + add Tracy's real songs/photos/clip. **Outstanding as of 2026-08-02** — `insta_url` pointed at Cris's account. The rebuilt admin surfaces placeholder links on the Start Here screen with inline fix-it inputs, so this is Tracy's to finish. Booksy was completed separately above.
 - [ ] **OOOO CHILE** 🎉
 
 ## Human to-dos (Cris) — the parts an agent can't do
 1. **Cloudflare account**: `wrangler login`, then create the D1 db + R2 bucket (commands above), paste the `database_id` into `wrangler.jsonc`. ✅ done
-2. **Domain**: `slicehaus.net` bought (via Wix) — nameserver switch to Cloudflare in progress.
-3. **Cloudflare Access**: create a self-hosted app for `/admin` once the domain is active on Cloudflare; allow Tracy's email.
+2. **Domain**: `slicemethod.com` bought through Cloudflare and connected to the Worker ✅. The older Wix `slicehaus.net` plan is superseded.
+3. **Cloudflare Access**: configured for Tracy and Cris ✅; see current auth architecture above.
 4. **Node 22 LTS** for `npm run preview`/`deploy` (nvm/volta). ✅ handled per-deploy via nvm.
-5. **Real content**: Tracy's Booksy URL, IG handle — everything else (songs/photos/clip link) he can now set himself via `/admin`.
+5. **Real content**: Tracy's Booksy URL is set ✅ (2026-10-09). IG handle remains to be confirmed — everything else (songs/photos/clip link) he can now set himself via `/admin`.
 6. **Migration `0005_desktop_items.sql`** — applied `--local` and `--remote` ✅ (2026-08-02).
    Production starts empty (`/api/desktop` → `{"items":[]}`), which is correct: it's
    Tracy's to fill from `/admin` → Files & Folders. Local D1 additionally has three sample
    items (a "shop pics" folder, a prices note, a booksy shortcut) seeded while building the
    feature — they exist **only** locally and never reach production; delete them whenever.
-7. **`wrangler secret put SESSION_SECRET`** (≥32 random bytes, e.g. `openssl rand -hex 32`) — activates the dedicated cookie-signing key so the session HMAC is no longer keyed by the admin password. Safe to deploy before setting it (falls back to `ADMIN_PASSWORD`); setting it later just invalidates outstanding sessions once. Also make sure `ADMIN_PASSWORD` itself is a long random secret (the real backstop for the interim login until Cloudflare Access lands).
+7. **Legacy password secrets**: `ADMIN_PASSWORD` and `SESSION_SECRET` deleted from the Worker and local `.dev.vars` after live verification ✅ (2026-10-13).
+
 
 ## 🎉 The payoff
 When **every box above is checked**, the assistant gets to yell **"OOOO CHILE 🎉"** — and not one second before.
+
+## Access migration notes (2026-10-13)
+
+- All admin CSS class/animation names now use `sh-admin-*`, replacing `ad-*`: browser cosmetic filters hid both `.ad-root` and `.ad-main` (`display:none` despite the site stylesheet). CSS was compared against the original with just that prefix substitution and was otherwise byte-identical; the Aqua materials and layout are preserved.
+- Existing dependency audit findings remain outside this auth migration: the pinned Next/OpenNext/Wrangler stack needs a separate compatibility-tested security update. Do not claim a clean dependency audit.
+- Deployed code release `8bd9ea4c-2b21-4b28-86a3-a0d243fea1ee` (then retired the two legacy secrets). Live email-code sign-in, authenticated text save/restore, logout, and desktop/390px mobile layouts verified. Existing content, song order and gallery data match the pre-migration snapshots; audio Range seeking remains 206. Unauthenticated admin traffic redirects to Access, old public writes return 405/404, workers.dev is 404.

@@ -1,6 +1,15 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "slice-hause",
+  "workers_dev": false,
+  "preview_urls": false,
+  "routes": [
+    { "pattern": "slicemethod.com", "custom_domain": true }
+  ],
+  "vars": {
+    "ACCESS_TEAM_DOMAIN": "https://cristeambobeam.cloudflareaccess.com",
+    "ACCESS_AUD": "61d6cfba14d1fd8f975725b2c369c7c23061dd380276274b5c98acc5138a436a"
+  },
   "main": ".open-next/worker.js",
   "compatibility_date": "2025-03-01",
   "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],

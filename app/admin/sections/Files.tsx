@@ -24,7 +24,7 @@ import { ConfirmDialog, PageHead, RichText, useFilePick } from '../ui';
 // there on purpose (the API refuses a folder inside a folder).
 //
 // Like the other list screens, everything here applies immediately — a list
-// operation has no meaningful draft state — so it carries the .ad-instant note.
+// operation has no meaningful draft state — so it carries the .sh-admin-instant note.
 // ---------------------------------------------------------------
 
 const PHOTO_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'];
@@ -142,7 +142,7 @@ export default function FilesSection({ onGo }: { onGo: (section: string) => void
     <>
       {folder ? (
         <>
-          <button type="button" className="ad-crumb" onClick={() => setOpenFolderId(null)}>
+          <button type="button" className="sh-admin-crumb" onClick={() => setOpenFolderId(null)}>
             ← Back to the desktop
           </button>
           <PageHead
@@ -155,7 +155,7 @@ export default function FilesSection({ onGo }: { onGo: (section: string) => void
         <PageHead icon={section.icon} title={section.title} blurb={section.blurb} />
       )}
 
-      <p className="ad-instant">Changes on this screen happen right away — there’s nothing to save.</p>
+      <p className="sh-admin-instant">Changes on this screen happen right away — there’s nothing to save.</p>
 
       {/* Everything that's on the desktop, including the icons that shipped with
           the site — otherwise this screen showed an empty desktop while his real
@@ -163,15 +163,15 @@ export default function FilesSection({ onGo }: { onGo: (section: string) => void
       {!folder && <BuiltInIcons onGo={onGo} />}
 
       {!folder && (
-        <div className="ad-group-head ad-filesgroup">
+        <div className="sh-admin-group-head sh-admin-filesgroup">
           <h2>Your own files</h2>
           <p>Anything you add yourself. These land in the empty space between the icons above.</p>
         </div>
       )}
 
       {list.length === 0 ? (
-        <div className="ad-empty-hero">
-          <span className="ad-empty-glyph" aria-hidden>❐</span>
+        <div className="sh-admin-empty-hero">
+          <span className="sh-admin-empty-glyph" aria-hidden>❐</span>
           <h2>{folder ? 'This folder is empty' : 'You haven’t added anything yet'}</h2>
           <p>
             {folder
@@ -181,22 +181,22 @@ export default function FilesSection({ onGo }: { onGo: (section: string) => void
         </div>
       ) : (
         <>
-          <div className="ad-listhead">
+          <div className="sh-admin-listhead">
             <h2>{list.length} item{list.length === 1 ? '' : 's'}</h2>
-            <span className="ad-hint">{cap - list.length} slot{cap - list.length === 1 ? '' : 's'} left</span>
+            <span className="sh-admin-hint">{cap - list.length} slot{cap - list.length === 1 ? '' : 's'} left</span>
           </div>
 
-          <ul className="ad-list">
+          <ul className="sh-admin-list">
             {list.map((item, i) => (
               // A card, not a three-column row: the icon and name on top, the
               // kind-specific body at full card width, and the order/delete
               // controls in a footer. A note's editor squeezed into a middle
               // column was ~180px wide on a phone, which is unusable.
-              <li key={item.id} className="ad-row ad-filerow">
-                <div className="ad-filetop">
+              <li key={item.id} className="sh-admin-row sh-admin-filerow">
+                <div className="sh-admin-filetop">
                   <FileThumb item={item} />
                   <input
-                    className="ad-input ad-input-sm"
+                    className="sh-admin-input sh-admin-input-sm"
                     value={item.name}
                     onChange={(e) => rename(item.id, e.target.value)}
                     aria-label="Name"
@@ -205,20 +205,20 @@ export default function FilesSection({ onGo }: { onGo: (section: string) => void
                 </div>
 
                 {item.kind === 'folder' && (
-                  <div className="ad-folderbits">
-                    <div className="ad-swatches" role="group" aria-label="Folder colour">
+                  <div className="sh-admin-folderbits">
+                    <div className="sh-admin-swatches" role="group" aria-label="Folder colour">
                       {FOLDER_COLORS.map((c) => (
                         <button
                           key={c.key}
                           type="button"
-                          className={`ad-swatch sw-${c.key}${(item.style || 'pnk') === c.key ? ' on' : ''}`}
+                          className={`sh-admin-swatch sw-${c.key}${(item.style || 'pnk') === c.key ? ' on' : ''}`}
                           title={c.label}
                           aria-label={c.label}
                           onClick={() => void setStyle(item.id, c.key)}
                         />
                       ))}
                     </div>
-                    <button type="button" className="ad-btn ad-btn-quiet ad-btn-sm" onClick={() => setOpenFolderId(item.id)}>
+                    <button type="button" className="sh-admin-btn sh-admin-btn-quiet sh-admin-btn-sm" onClick={() => setOpenFolderId(item.id)}>
                       Open — {(item.children?.length ?? 0)} item{(item.children?.length ?? 0) === 1 ? '' : 's'} →
                     </button>
                   </div>
@@ -227,7 +227,7 @@ export default function FilesSection({ onGo }: { onGo: (section: string) => void
                 {item.kind === 'link' && (
                   <>
                     <input
-                      className={`ad-input ad-input-sm${item.body && !isSafeUrl(item.body) ? ' warn' : ''}`}
+                      className={`sh-admin-input sh-admin-input-sm${item.body && !isSafeUrl(item.body) ? ' warn' : ''}`}
                       value={item.body}
                       onChange={(e) => setBody(item.id, e.target.value)}
                       aria-label="Web address"
@@ -235,7 +235,7 @@ export default function FilesSection({ onGo }: { onGo: (section: string) => void
                       inputMode="url"
                     />
                     {item.body && !isSafeUrl(item.body) && (
-                      <p className="ad-fielderr">That doesn’t look like a web address — it needs to start with https://</p>
+                      <p className="sh-admin-fielderr">That doesn’t look like a web address — it needs to start with https://</p>
                     )}
                   </>
                 )}
@@ -244,13 +244,13 @@ export default function FilesSection({ onGo }: { onGo: (section: string) => void
                   <RichText value={item.body} onChange={(v) => setBody(item.id, v)} placeholder="Type what this note should say…" />
                 )}
 
-                <div className="ad-filefoot">
-                  <span className="ad-kindtag">{KIND_LABEL[item.kind]}</span>
-                  <span className="ad-rownum">{i + 1} of {list.length}</span>
-                  <span className="ad-filefoot-gap" />
-                  <button type="button" className="ad-icon-btn" disabled={i === 0} onClick={() => void move(i, -1)} aria-label="Move up">▲</button>
-                  <button type="button" className="ad-icon-btn" disabled={i === list.length - 1} onClick={() => void move(i, 1)} aria-label="Move down">▼</button>
-                  <button type="button" className="ad-btn ad-btn-danger ad-btn-sm" onClick={() => setPending(item)}>Delete</button>
+                <div className="sh-admin-filefoot">
+                  <span className="sh-admin-kindtag">{KIND_LABEL[item.kind]}</span>
+                  <span className="sh-admin-rownum">{i + 1} of {list.length}</span>
+                  <span className="sh-admin-filefoot-gap" />
+                  <button type="button" className="sh-admin-icon-btn" disabled={i === 0} onClick={() => void move(i, -1)} aria-label="Move up">▲</button>
+                  <button type="button" className="sh-admin-icon-btn" disabled={i === list.length - 1} onClick={() => void move(i, 1)} aria-label="Move down">▼</button>
+                  <button type="button" className="sh-admin-btn sh-admin-btn-danger sh-admin-btn-sm" onClick={() => setPending(item)}>Delete</button>
                 </div>
               </li>
             ))}
@@ -259,40 +259,40 @@ export default function FilesSection({ onGo }: { onGo: (section: string) => void
       )}
 
       {full ? (
-        <p className="ad-hint ad-capnote">
+        <p className="sh-admin-hint sh-admin-capnote">
           {folder
             ? `This folder is full (${FOLDER_CAP} files). Delete something to add more.`
             : `Your desktop is full (${DESKTOP_CAP} icons). Put some inside a folder, or delete one.`}
         </p>
       ) : (
-        <div className="ad-addbar">
+        <div className="sh-admin-addbar">
           {!folder && (
-            <button type="button" className="ad-addbtn" onClick={() => void create({ kind: 'folder', name: 'new folder', style: 'pnk' }).then((ok) => ok && store.toast('Folder added'))}>
+            <button type="button" className="sh-admin-addbtn" onClick={() => void create({ kind: 'folder', name: 'new folder', style: 'pnk' }).then((ok) => ok && store.toast('Folder added'))}>
               {/* Same drawn mini-icons as the rows, so "folder" and "note"
                   can't be confused with each other the way the folder and
                   document *characters* are in most system fonts. */}
-              <span className="ad-addglyph ad-thumb-folder c-pnk" aria-hidden />
+              <span className="sh-admin-addglyph sh-admin-thumb-folder c-pnk" aria-hidden />
               New folder
             </button>
           )}
-          <button type="button" className="ad-addbtn" onClick={addPick.open} disabled={addPick.busy} {...addPick.dragProps}>
+          <button type="button" className="sh-admin-addbtn" onClick={addPick.open} disabled={addPick.busy} {...addPick.dragProps}>
             {addPick.input}
-            <span className="ad-addglyph ad-thumb-photo" aria-hidden>❖</span>
+            <span className="sh-admin-addglyph sh-admin-thumb-photo" aria-hidden>❖</span>
             {addPick.busy ? 'Uploading…' : 'Add photo'}
           </button>
-          <button type="button" className="ad-addbtn" onClick={() => void create({ kind: 'note', name: 'untitled', body: '' }).then((ok) => ok && store.toast('Note added'))}>
-            <span className="ad-addglyph ad-thumb-note" aria-hidden />
+          <button type="button" className="sh-admin-addbtn" onClick={() => void create({ kind: 'note', name: 'untitled', body: '' }).then((ok) => ok && store.toast('Note added'))}>
+            <span className="sh-admin-addglyph sh-admin-thumb-note" aria-hidden />
             New note
           </button>
-          <button type="button" className="ad-addbtn" onClick={() => void create({ kind: 'link', name: 'link', body: 'https://' }).then((ok) => ok && store.toast('Link added'))}>
-            <span className="ad-addglyph ad-thumb-link" aria-hidden>◎</span>
+          <button type="button" className="sh-admin-addbtn" onClick={() => void create({ kind: 'link', name: 'link', body: 'https://' }).then((ok) => ok && store.toast('Link added'))}>
+            <span className="sh-admin-addglyph sh-admin-thumb-link" aria-hidden>◎</span>
             Add link
           </button>
         </div>
       )}
-      {addPick.error && <p className="ad-fielderr">{addPick.error}</p>}
+      {addPick.error && <p className="sh-admin-fielderr">{addPick.error}</p>}
 
-      <p className="ad-foot-note">
+      <p className="sh-admin-foot-note">
         {folder
           ? 'Photos open full-screen when someone clicks them. Notes open in their own little window.'
           : `Up to ${DESKTOP_CAP} icons on the desktop, ${FOLDER_CAP} files inside each folder. They sit next to the icons that were already there — those stay put.`}
@@ -311,7 +311,7 @@ export default function FilesSection({ onGo }: { onGo: (section: string) => void
           onCancel={() => setPending(null)}
         />
       )}
-      <div className="ad-bottompad" />
+      <div className="sh-admin-bottompad" />
     </>
   );
 }
@@ -335,14 +335,14 @@ export default function FilesSection({ onGo }: { onGo: (section: string) => void
 function BuiltInIcons({ onGo }: { onGo: (section: string) => void }) {
   return (
     <>
-      <div className="ad-group-head ad-filesgroup">
+      <div className="sh-admin-group-head sh-admin-filesgroup">
         <h2>Already on your desktop</h2>
         <p>
           These came with your site. You can rename them and swap the photos here — what’s
           <i> inside</i> each one is edited in its own tab.
         </p>
       </div>
-      <ul className="ad-list ad-builtins">
+      <ul className="sh-admin-list sh-admin-builtins">
         {ICONS.map((icon) => (
           <BuiltInRow key={icon.key} icon={icon} onGo={onGo} />
         ))}
@@ -372,11 +372,11 @@ function BuiltInRow({ icon, onGo }: { icon: IconConfig; onGo: (section: string) 
   });
 
   return (
-    <li className="ad-row ad-builtin">
+    <li className="sh-admin-row sh-admin-builtin">
       {isPhoto ? (
         <button
           type="button"
-          className={`ad-builtin-thumb${pick.drag ? ' drag' : ''}${pick.busy ? ' busy' : ''}`}
+          className={`sh-admin-builtin-thumb${pick.drag ? ' drag' : ''}${pick.busy ? ' busy' : ''}`}
           onClick={pick.open}
           disabled={pick.busy}
           title="Swap this photo"
@@ -385,36 +385,36 @@ function BuiltInRow({ icon, onGo }: { icon: IconConfig; onGo: (section: string) 
           {pick.input}
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src={src} alt="" loading="lazy" />
-          <span className="ad-builtin-swap">{pick.busy ? '…' : 'swap'}</span>
+          <span className="sh-admin-builtin-swap">{pick.busy ? '…' : 'swap'}</span>
         </button>
       ) : icon.key === 'fits' ? (
         // Drawn, not a glyph — same reason as FileThumb below.
-        <span className="ad-builtin-thumb ad-builtin-folder ad-thumb-folder c-pnk" aria-hidden />
+        <span className="sh-admin-builtin-thumb sh-admin-builtin-folder sh-admin-thumb-folder c-pnk" aria-hidden />
       ) : (
-        <span className={`ad-builtin-thumb ad-builtin-glyph k-${icon.key}`} aria-hidden>
+        <span className={`sh-admin-builtin-thumb sh-admin-builtin-glyph k-${icon.key}`} aria-hidden>
           {icon.key === 'book' ? '✂' : icon.key === 'about' ? '</>' : '▶'}
         </span>
       )}
 
-      <div className="ad-row-main">
+      <div className="sh-admin-row-main">
         <input
-          className="ad-input ad-input-sm"
+          className="sh-admin-input sh-admin-input-sm"
           value={name}
           onChange={(e) => store.setContentValue(labelKey, e.target.value)}
           aria-label={`Name of the ${icon.label} icon`}
         />
-        <span className="ad-builtin-note">
+        <span className="sh-admin-builtin-note">
           {isPhoto
             ? 'A photo sitting on your desktop. Clicking it opens it full-screen.'
             : editedIn
               ? <>Opens your <b>{editedIn.what}</b> window.</>
               : null}
         </span>
-        {pick.error && <span className="ad-fielderr">{pick.error}</span>}
+        {pick.error && <span className="sh-admin-fielderr">{pick.error}</span>}
       </div>
 
       {editedIn && (
-        <button type="button" className="ad-btn ad-btn-quiet ad-btn-sm" onClick={() => onGo(editedIn.section)}>
+        <button type="button" className="sh-admin-btn sh-admin-btn-quiet sh-admin-btn-sm" onClick={() => onGo(editedIn.section)}>
           Edit what’s in it →
         </button>
       )}
@@ -429,13 +429,13 @@ function BuiltInRow({ icon, onGo }: { icon: IconConfig; onGo: (section: string) 
 function FileThumb({ item }: { item: DesktopItem }) {
   if (item.kind === 'photo') {
     // eslint-disable-next-line @next/next/no-img-element
-    return <img src={resolveSrc(item.r2_key)} alt="" className="ad-filethumb" loading="lazy" />;
+    return <img src={resolveSrc(item.r2_key)} alt="" className="sh-admin-filethumb" loading="lazy" />;
   }
   if (item.kind === 'folder') {
-    return <span className={`ad-filethumb ad-thumb-folder c-${item.style || 'pnk'}`} aria-hidden />;
+    return <span className={`sh-admin-filethumb sh-admin-thumb-folder c-${item.style || 'pnk'}`} aria-hidden />;
   }
   if (item.kind === 'note') {
-    return <span className="ad-filethumb ad-thumb-note" aria-hidden />;
+    return <span className="sh-admin-filethumb sh-admin-thumb-note" aria-hidden />;
   }
-  return <span className="ad-filethumb ad-thumb-link" aria-hidden>◎</span>;
+  return <span className="sh-admin-filethumb sh-admin-thumb-link" aria-hidden>◎</span>;
 }

@@ -3,8 +3,7 @@
 A Y2K desktop-OS website for Tracy ("Slice"), a barber. The whole site is a fake retro
 operating system — draggable windows, a dock, a boot splash, a CRT overlay — and every
 window is a real feature, not a prop. Live at
-**[slice-hause.cri3tianv.workers.dev](https://slice-hause.cri3tianv.workers.dev)**
-(custom domain `slicehaus.net` pending DNS).
+**[slicemethod.com](https://slicemethod.com)**. The older Wix domain plan is superseded.
 
 ## What's here
 
@@ -13,6 +12,7 @@ window is a real feature, not a prop. Live at
   Tracy's "about" page, plus folders and files Tracy puts on the desktop himself.
 - **Admin** (`/admin`) — where Tracy edits every string, link, photo, song, folder and
   note on the site, from his phone. Styled as one more window in his own OS.
+  Cloudflare Access sends a sign-in code to the approved Tracy/Cris email addresses.
 - **Backend** — one Cloudflare Worker (Next.js via OpenNext), D1 for content, R2 for
   uploaded photos and audio. Runs entirely on free tiers.
 
@@ -34,7 +34,10 @@ npm run dev
 
 `next dev` on http://localhost:3000, backed by the **local** D1/R2 simulation in
 `.wrangler/state` — completely separate from production data, safe to experiment
-against. Put `ADMIN_PASSWORD` in `.dev.vars` to sign in to `/admin` locally.
+against. Public routes work locally. Admin routes deliberately require a valid
+Cloudflare Access JWT even locally; there is no development/password bypass.
+`npm run test:auth` verifies authentication with signed test identities without
+using production credentials. Use the protected live admin for browser sign-in.
 
 To exercise the real Cloudflare runtime (workerd) before deploying:
 
@@ -69,14 +72,16 @@ npx wrangler d1 execute slice-hause-db --remote --file=./migrations/0005_desktop
 Then confirm the live site actually reads data back before calling it done:
 
 ```bash
-curl -s https://slice-hause.cri3tianv.workers.dev/api/content | head -c 300
+curl -s https://slicemethod.com/api/content | head -c 300
 ```
 
 ## Other useful commands
 
 - `npx tsc --noEmit` — typecheck
 - `npm run lint` — eslint
-- `npx wrangler secret put ADMIN_PASSWORD` — set the production admin password
+- `npm run test:auth` — signed-token and cross-site mutation checks (Node 22)
+- Access app **Slice Haus admin** protects `/admin*` and `/api/admin*`. Keep those
+  paths covered, JWT verification enabled, and workers.dev/preview URLs disabled.
 - `npx wrangler d1 execute slice-hause-db --remote --command "SELECT * FROM content"` —
   query production data directly
 

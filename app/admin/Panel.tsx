@@ -35,27 +35,22 @@ function readHash(): string {
   return SECTION_BY_ID.has(h) ? h : 'home';
 }
 
-export default function Panel({ onLogout }: { onLogout: () => void }) {
+export default function Panel() {
   const store = useStore();
   const id = useSyncExternalStore(subscribeHash, readHash, () => 'home');
 
-  // .ad-root is the scroll container (it's position:fixed), so a section change
+  // .sh-admin-root is the scroll container (it's position:fixed), so a section change
   // has to reset that rather than the document.
   useEffect(() => {
-    document.querySelector('.ad-root')?.scrollTo(0, 0);
+    document.querySelector('.sh-admin-root')?.scrollTo(0, 0);
   }, [id]);
 
   const go = (next: string) => { location.assign(`#/${next}`); };
 
-  const logout = async () => {
-    await fetch('/api/admin/logout', { method: 'POST' });
-    onLogout();
-  };
-
   if (store.loading) {
     return (
-      <div className="ad-loading">
-        <span className="ad-loading-mark" aria-hidden>✂</span>
+      <div className="sh-admin-loading">
+        <span className="sh-admin-loading-mark" aria-hidden>✂</span>
         <span>Loading your site…</span>
       </div>
     );
@@ -64,35 +59,35 @@ export default function Panel({ onLogout }: { onLogout: () => void }) {
   const section = SECTION_BY_ID.get(id)!;
 
   return (
-    <div className="ad-shell">
+    <div className="sh-admin-shell">
       {/* The panel is one more window in Tracy's OS: traffic lights on the
           left, the title centred, the actions where a toolbar would be. */}
-      <header className="ad-topbar">
-        <span className="ad-lights" aria-hidden><i /><i /><i /></span>
-        <span className="ad-brand">✂ Slice Haus<span className="ad-brand-sub"> — control panel</span></span>
-        <div className="ad-topbar-actions">
-          <a href="/" target="_blank" rel="noreferrer noopener" className="ad-toplink">View site ↗</a>
-          <button type="button" className="ad-toplink" onClick={() => void logout()}>Log out</button>
+      <header className="sh-admin-topbar">
+        <span className="sh-admin-lights" aria-hidden><i /><i /><i /></span>
+        <span className="sh-admin-brand">✂ Slice Haus<span className="sh-admin-brand-sub"> — control panel</span></span>
+        <div className="sh-admin-topbar-actions">
+          <a href="/" target="_blank" rel="noreferrer noopener" className="sh-admin-toplink">View site ↗</a>
+          <a href="/cdn-cgi/access/logout" className="sh-admin-toplink">Log out</a>
         </div>
       </header>
 
-      <nav className="ad-nav" aria-label="Sections">
+      <nav className="sh-admin-nav" aria-label="Sections">
         {SECTIONS.map((s) => (
           <button
             key={s.id}
             type="button"
-            className={`ad-navbtn${s.id === id ? ' on' : ''}`}
+            className={`sh-admin-navbtn${s.id === id ? ' on' : ''}`}
             onClick={() => go(s.id)}
             aria-current={s.id === id ? 'page' : undefined}
           >
-            <span className="ad-navicon" aria-hidden>{s.icon}</span>
-            <span className="ad-navlabel">{s.nav}</span>
+            <span className="sh-admin-navicon" aria-hidden>{s.icon}</span>
+            <span className="sh-admin-navlabel">{s.nav}</span>
           </button>
         ))}
       </nav>
 
-      <main className="ad-main">
-        <div className="ad-col">
+      <main className="sh-admin-main">
+        <div className="sh-admin-col">
           {section.custom === 'home' && <HomeSection onGo={go} />}
           {section.custom === 'music' && <MusicSection />}
           {section.custom === 'photos' && <PhotosSection />}
@@ -104,7 +99,7 @@ export default function Panel({ onLogout }: { onLogout: () => void }) {
       </main>
 
       {store.toastMsg && (
-        <div className={`ad-toast ${store.toastMsg.tone}`} key={store.toastMsg.key} role="status">
+        <div className={`sh-admin-toast ${store.toastMsg.tone}`} key={store.toastMsg.key} role="status">
           {store.toastMsg.msg}
         </div>
       )}
